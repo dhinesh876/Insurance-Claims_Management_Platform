@@ -11,7 +11,7 @@ export function FilterBar({ value, change, staff, search = false }: { value: Fil
   const set = (key: keyof Filters, next: string) => change({ ...value, [key]: next })
   return <div className="filter-bar">
     {search && <input aria-label="Search claims" placeholder="Search claim ID or product" value={value.q} onChange={e => set('q', e.target.value)} />}
-    <select aria-label="Insurance type" value={value.type} onChange={e => set('type',e.target.value)}><option value="">All insurance types</option>{types.map(type => <option key={type}>{type}</option>)}</select>
+    <select aria-label="Insurance type" value={value.type} onChange={e => set('type',e.target.value)}><option value="">All types</option>{types.map(type => <option key={type}>{type}</option>)}</select>
     <select aria-label="Claim status" value={value.status} onChange={e => set('status',e.target.value)}><option value="">All statuses</option>{statuses.filter(status => staff === false || status !== 'Draft').map(status => <option key={status}>{status}</option>)}</select>
     {search && <select aria-label="Sort claims" value={value.sort} onChange={e => set('sort',e.target.value)}><option value="recent">Recently updated</option><option value="oldest">Oldest first</option><option value="amount">Highest amount</option><option value="deadline">Processing deadline</option></select>}
     <FieldLabel label="From"><input type="date" value={value.from} onChange={e => set('from',e.target.value)} /></FieldLabel>
