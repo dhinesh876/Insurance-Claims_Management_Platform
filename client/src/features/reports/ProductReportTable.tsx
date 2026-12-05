@@ -17,7 +17,7 @@ export function ProductReportTable({ products }: { products: ProductReport[] }) 
   return (
     <section className="card">
       <h2>Product performance</h2>
-      <div className="table-wrap">
+      <div className="table-wrap" role="region" aria-label="Product performance table" tabIndex={0}>
         <table>
           <thead><tr><th>Product</th><th>Claims</th><th>Approval rate</th><th>Avg. hours</th><th>Requested</th><th>Approved</th></tr></thead>
           <tbody>{products.map(item => (

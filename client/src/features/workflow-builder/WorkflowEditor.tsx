@@ -2,8 +2,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { reviewRoles, type Stage } from '../../../../shared'
 import { FieldLabel } from '../../components/ui/feedback'
 import { defaultRule, RuleInput, type Choice } from '../rules/RuleInput'
-
-const stageId = () => 's' + crypto.randomUUID().slice(0,8)
+import { configurationId } from '../../utils/configuration-id'
 
 /** Configure stage assignments, routes, rejection, and escalation. */
 export function WorkflowEditor({ stages, fields, change }: {stages:Stage[];fields:Choice[];change:(stages:Stage[])=>void}) {
@@ -24,6 +23,6 @@ export function WorkflowEditor({ stages, fields, change }: {stages:Stage[];field
         <button className="button subtle" disabled={!options.length} onClick={() => update({...stage,routes:[...stage.routes,{when:defaultRule(fields),next:options[0].id}]})}><Plus size={15}/> Conditional route</button>
       </article>
     })}
-    <button className="button secondary" onClick={() => change([...stages,{id:stageId(),label:'New approval stage',role:'Reviewer',routes:[],allowReject:true}])}><Plus size={16}/> Add stage</button>
+    <button className="button secondary" onClick={() => change([...stages,{id:configurationId('s'),label:'New approval stage',role:'Reviewer',routes:[],allowReject:true}])}><Plus size={16}/> Add stage</button>
   </div>
 }

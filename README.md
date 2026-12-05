@@ -35,6 +35,8 @@ Open http://localhost:5173.
 
 Install dependencies once from the project root. The root npm commands run both workspaces. To use separate terminals, run `npm run dev --workspace server` for the Express API and `npm run dev --workspace client` for Vite.
 
+To open the local app on a phone on the same network, use the **Network** URL printed by Vite. Requests through that address use the Vite API proxy if the configured API points to localhost.
+
 ### Browser origins and DNS
 
 The server entry point is `server/index.js`. It loads the root `.env` and then `server/.env` for unset keys, before starting the TypeScript server. Set `DNS_SERVERS=8.8.8.8,1.1.1.1` if you need those DNS resolvers for Atlas.

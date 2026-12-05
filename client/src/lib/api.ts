@@ -6,7 +6,12 @@ export class ApiError extends Error {
 }
 let pendingRefresh: Promise<boolean> | undefined
 const configuredApi = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
-const apiBase = configuredApi.endsWith('/api') ? configuredApi : configuredApi + '/api'
+const loopback = new Set(['localhost', '127.0.0.1', '[::1]'])
+// When opened from a phone on the LAN, a loopback API address points to the phone.
+const useSameOrigin = configuredApi && !loopback.has(window.location.hostname) &&
+  loopback.has(new URL(configuredApi, window.location.href).hostname)
+const apiAddress = useSameOrigin ? '' : configuredApi
+const apiBase = apiAddress.endsWith('/api') ? apiAddress : apiAddress + '/api'
 async function withSessionLock<T>(operation: () => Promise<T>): Promise<T> {
   return navigator.locks ? await navigator.locks.request('claimflow-refresh', operation) : operation()
 }

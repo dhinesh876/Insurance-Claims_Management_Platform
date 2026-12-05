@@ -2,14 +2,14 @@ import type { ReactNode } from 'react'
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { fieldSchema, type Field } from '../../../../shared'
 import { FieldLabel } from '../../components/ui/feedback'
 import { defaultRule, RuleInput } from '../rules/RuleInput'
+import { configurationId } from '../../utils/configuration-id'
 
 const types = ['text','number','date','dropdown','checkbox','radio','file','group'] as const
-const fieldId = () => 'f' + crypto.randomUUID().slice(0,8)
-export const makeField = (type:Field['type'] = 'text'):Field => fieldSchema.parse({ id:fieldId(), label:'New '+type+' field', type, ...(['dropdown','radio'].includes(type) && { options:['Option 1','Option 2'] }), ...(type==='group' && { children:[makeField()] }) })
+export const makeField = (type:Field['type'] = 'text'):Field => fieldSchema.parse({ id:configurationId('f'), label:'New '+type+' field', type, ...(['dropdown','radio'].includes(type) && { options:['Option 1','Option 2'] }), ...(type==='group' && { children:[makeField()] }) })
 
 /** Edit a field including its required conditions, calculations, and repeatable children. */
 function FieldEditor({ field, siblings, update, nested = false }: {field:Field;siblings:Field[];update:(next:Field)=>void;nested?:boolean}) {
@@ -42,10 +42,20 @@ function FieldEditor({ field, siblings, update, nested = false }: {field:Field;s
     </div></fieldset>}
   </div>
 }
-function SortableField({ field, children, remove }: {field:Field;children:ReactNode;remove:()=>void}) {
+function SortableField({ field, children, remove, moveUp, moveDown }: {
+  field:Field; children:ReactNode; remove:()=>void; moveUp?:()=>void; moveDown?:()=>void
+}) {
   const sortable = useSortable({id:field.id})
   return <div className="editor-card" ref={sortable.setNodeRef} style={{transform:CSS.Transform.toString(sortable.transform),transition:sortable.transition}}>
-    <div className="toolbar"><button className="button subtle drag" aria-label={'Reorder '+field.label} {...sortable.attributes} {...sortable.listeners}><GripVertical size={18}/></button><strong>{field.label}</strong><span className="badge">{field.type}</span><button className="button subtle push" aria-label={'Remove '+field.label} onClick={remove}><Trash2 size={16}/></button></div>{children}
+    <div className="toolbar">
+      <button className="button subtle drag" aria-label={'Reorder '+field.label} {...sortable.attributes} {...sortable.listeners}><GripVertical size={18}/></button>
+      <strong>{field.label}</strong><span className="badge">{field.type}</span>
+      <div className="sort-controls">
+        <button className="button subtle" aria-label={'Move '+field.label+' up'} disabled={!moveUp} onClick={moveUp}><ArrowUp size={16}/></button>
+        <button className="button subtle" aria-label={'Move '+field.label+' down'} disabled={!moveDown} onClick={moveDown}><ArrowDown size={16}/></button>
+      </div>
+      <button className="button subtle push" aria-label={'Remove '+field.label} onClick={remove}><Trash2 size={16}/></button>
+    </div>{children}
   </div>
 }
 
@@ -55,5 +65,12 @@ export function FormBuilder({ fields, changeForm }: { fields: Field[]; changeFor
   return <><h2>Form fields</h2><div className="toolbar">{types.map(type => <button className="button subtle" key={type} onClick={() => changeForm([...fields,makeField(type)])}><Plus size={14}/>{type}</button>)}</div>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({active,over}) => {
           if(over && active.id!==over.id) changeForm(arrayMove(fields,fields.findIndex(field => field.id===active.id),fields.findIndex(field => field.id===over.id)))
-        }}><SortableContext items={fields.map(field => field.id)} strategy={verticalListSortingStrategy}>{fields.map(field => <SortableField key={field.id} field={field} remove={() => changeForm(fields.filter(item => item.id!==field.id))}><FieldEditor field={field} siblings={fields} update={next => changeForm(fields.map(item => item.id===field.id?next:item))}/></SortableField>)}</SortableContext></DndContext></>
+        }}><SortableContext items={fields.map(field => field.id)} strategy={verticalListSortingStrategy}>
+          {fields.map((field,index) => <SortableField key={field.id} field={field}
+            moveUp={index > 0 ? () => changeForm(arrayMove(fields,index,index-1)) : undefined}
+            moveDown={index < fields.length-1 ? () => changeForm(arrayMove(fields,index,index+1)) : undefined}
+            remove={() => changeForm(fields.filter(item => item.id!==field.id))}>
+            <FieldEditor field={field} siblings={fields} update={next => changeForm(fields.map(item => item.id===field.id?next:item))}/>
+          </SortableField>)}
+        </SortableContext></DndContext></>
 }
