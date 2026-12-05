@@ -1,6 +1,6 @@
 import type { AuthConfig } from '../config/env'
 import type { Express } from 'express'
-import { requireSession } from '../middleware/authentication'
+import { requirePermanentPassword, requireSession } from '../middleware/authentication'
 import { verifyMutationRequest } from '../middleware/request-verification'
 import { user } from '../middleware/authorization'
 import { profile } from '../modules/auth/auth.service'
@@ -22,6 +22,7 @@ export function registerApi(app: Express, auth: AuthConfig) {
   registerAuthRoutes(app, auth)
   app.use('/api', requireSession(auth))
   app.get('/api/me', (_req, res) => res.json(profile(user(res))))
+  app.use('/api', requirePermanentPassword)
   registerOrganizationsRoutes(app)
   registerUsersRoutes(app)
   registerProductsRoutes(app)

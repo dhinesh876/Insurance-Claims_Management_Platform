@@ -1,15 +1,17 @@
-import { Route, Routes } from 'react-router-dom'
 import { Empty } from './components/ui/feedback'
 import { AuthPage } from './features/auth/AuthPage'
+import { PasswordPage } from './features/auth/PasswordPage'
 import { WorkspaceLayout } from './components/layout/WorkspaceLayout'
 import { useSession } from './stores/useSession'
 
-/** Select the authenticated workspace or public authentication routes. */
+/** Keep temporarily authenticated users on the password change screen. */
 export function App() {
   const { viewer, setViewer, loading } = useSession()
   if (loading) return <Empty>Loading workspace…</Empty>
-  return viewer ? <WorkspaceLayout key={viewer.id} viewer={viewer} signedOut={() => setViewer(null)}/> : <Routes>
-    <Route path="/signup" element={<AuthPage key="signup" signup signedIn={setViewer}/>}/>
-    <Route path="*" element={<AuthPage key="login" signedIn={setViewer}/>}/>
-  </Routes>
+  if (!viewer) return <AuthPage signedIn={setViewer}/>
+  const signedOut = () => setViewer(null)
+  if (viewer.mustChangePassword) {
+    return <main className="workspace password-gate"><PasswordPage changed={setViewer} signOut={signedOut}/></main>
+  }
+  return <WorkspaceLayout key={viewer.id} viewer={viewer} signedOut={signedOut} updateViewer={setViewer}/>
 }

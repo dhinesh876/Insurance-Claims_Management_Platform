@@ -13,7 +13,10 @@ export function registerUsersRoutes(app: Express) {
   app.post('/api/users', async (req, res) => {
     requireRole(user(res), 'Organization Admin')
     const input = userInput.parse(req.body)
-    const account = await User.create({ orgId: organization(user(res)), name: input.name, email: input.email, role: input.role, passwordHash: await passwordHash(input.password) })
+    const account = await User.create({
+      orgId: organization(user(res)), name: input.name, email: input.email, role: input.role,
+      passwordHash: await passwordHash(input.password), mustChangePassword: true,
+    })
     res.status(201).json(profile(account))
   })
 }

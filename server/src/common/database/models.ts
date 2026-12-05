@@ -4,7 +4,7 @@ import type { Answers, Configuration, PublishedForm, Role, Status } from '../../
 // Centralize MongoDB mappings so feature routes use the same documents and indexes.
 const id = { type: Schema.Types.ObjectId, required: true }
 const mixed = Schema.Types.Mixed
-export interface Account { _id: Types.ObjectId; orgId?: Types.ObjectId; name: string; email: string; passwordHash: string; role: Role; active: boolean }
+export interface Account { _id: Types.ObjectId; orgId?: Types.ObjectId; name: string; email: string; passwordHash: string; role: Role; active: boolean; mustChangePassword?: boolean; credentialVersion?: number }
 export interface Org { _id: Types.ObjectId; name: string; slug: string }
 export interface InsuranceProduct { _id: Types.ObjectId; orgId: Types.ObjectId; name: string; type: string; description: string; draft?: Configuration; current?: Types.ObjectId; sequence: number }
 export interface Release { _id: Types.ObjectId; orgId: Types.ObjectId; productId: Types.ObjectId; number: number; insuranceType: string; config: Configuration; jsonSchema: PublishedForm }
@@ -25,7 +25,8 @@ export const Organization = mongoose.model<Org>('Organization', new Schema<Org>(
 const accountSchema = new Schema<Account>({
   orgId: Schema.Types.ObjectId, name: String, email: { type: String, unique: true, required: true },
   passwordHash: { type: String, required: true, select: false }, role: { type: String, required: true },
-  active: { type: Boolean, default: true },
+  active: { type: Boolean, default: true }, mustChangePassword: { type: Boolean, default: false },
+  credentialVersion: { type: Number, default: 0 },
 }, { timestamps: true })
 accountSchema.index({ orgId: 1, role: 1, active: 1 })
 export const User = mongoose.model<Account>('User', accountSchema)
@@ -34,6 +35,7 @@ const session = new Schema({
   userId: id,
   refreshDigest: { type: String, required: true },
   expiresAt: { type: Date, required: true },
+  credentialVersion: { type: Number, default: 0 },
 })
 session.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
 export const Session = mongoose.model('Session', session)

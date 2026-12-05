@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { roles } from '../../../../shared'
+import { organizationAccountRoles } from '../../../../shared'
 import { FieldLabel, Message } from '../../components/ui/feedback'
 import { Header } from '../../components/layout/Header'
 import { useApi } from '../../hooks/useApi'
@@ -23,7 +23,7 @@ export function AccountDirectory({ organizations = false }: { organizations?: bo
     <FieldLabel label={organizations ? 'Organization name' : 'Full name'}><input name="name" required minLength={2} maxLength={100}/></FieldLabel>
     {organizations && <><FieldLabel label="Slug"><input name="slug" required pattern="[a-z][a-z0-9-]{1,49}"/></FieldLabel><FieldLabel label="Administrator name"><input name="adminName" required/></FieldLabel></>}
     <FieldLabel label="Email"><input name="email" type="email" required/></FieldLabel><FieldLabel label="Temporary password"><input name="password" type="password" minLength={10} required autoComplete="new-password"/></FieldLabel>
-    {!organizations && <FieldLabel label="Role"><select name="role">{roles.slice(1).map(role => <option key={role}>{role}</option>)}</select></FieldLabel>}
+    {!organizations && <FieldLabel label="Role"><select name="role">{organizationAccountRoles.map(role => <option key={role}>{role}</option>)}</select></FieldLabel>}
     <button className="button primary" disabled={busy}>{organizations ? 'Create organization' : 'Create account'}</button>
   </form></div></>
 }

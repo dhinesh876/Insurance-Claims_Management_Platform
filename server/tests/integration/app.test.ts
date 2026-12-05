@@ -25,9 +25,9 @@ type Agent=ReturnType<typeof makeAgent>
 let admin:Agent, customer:Agent, customer2:Agent, officer:Agent, reviewer:Agent, other:Agent
 let productId:string
 const mutate=(agent:Agent,method:'post'|'put'|'patch',route:string)=>agent[method](route).set('X-ClaimFlow','1')
-async function signIn(email:string) {
+async function signIn(email:string, loginPassword=password) {
   const agent=makeAgent()
-  await mutate(agent,'post','/api/session').send({email,password}).expect(200)
+  await mutate(agent,'post','/api/session').send({email,password:loginPassword}).expect(200)
   return agent
 }
 beforeAll(async()=>{
@@ -115,25 +115,49 @@ describe('ClaimFlow tenant and approval API',()=>{
     await other.get('/api/products/'+productId+'/release').expect(404)
     await customer.post('/api/claims').send({productId}).expect(403)
   })
-  it('registers a customer in the selected tenant and rejects privileged signup fields',async()=>{
-    const guest=makeAgent()
-    const signup={name:'New Customer',email:'NewCustomer@example.test',password,organizationCode:' ONE '}
-    await mutate(guest,'post','/api/signup').send({...signup,organizationCode:'unknown'}).expect(422)
-    await mutate(guest,'post','/api/signup').send({...signup,role:'Organization Admin'}).expect(422)
-    const response=await mutate(guest,'post','/api/signup').send(signup).expect(201)
-    expect(response.body).toMatchObject({email:'newcustomer@example.test',role:'Customer'})
-    expect(response.body).not.toHaveProperty('passwordHash')
-    const org=await Organization.findOne({slug:'one'}).orFail()
-    expect(response.body.orgId).toBe(String(org._id))
-    await guest.get('/api/me').expect(200)
-    await guest.get('/api/users').expect(403)
-    const claim=await mutate(guest,'post','/api/claims').send({productId}).expect(201)
-    await customer.get('/api/claims/'+claim.body._id).expect(404)
-    const duplicate=makeAgent()
-    await mutate(duplicate,'post','/api/signup').send({...signup,email:signup.email.toLowerCase()}).expect(409)
-    await duplicate.get('/api/me').expect(401)
-    await signIn('newcustomer@example.test')
-  })
+  it('provisions tenant accounts, requires a password change, and revokes old sessions',async()=>{
+    await User.create({ name:'Super Test', email:'super@example.test', role:'Super Admin', active:true, passwordHash:await passwordHash(password) })
+    const superAdmin=await signIn('super@example.test')
+    const org=await mutate(superAdmin,'post','/api/organizations').send({
+      name:'Provisioned Insurance', slug:'provisioned', admin:{name:'Provisioned Admin',email:'new-admin@example.test',password},
+    }).expect(201)
+    const newlyProvisionedAdmin=await signIn('new-admin@example.test')
+    const adminProfile=await newlyProvisionedAdmin.get('/api/me').expect(200)
+    expect(adminProfile.body).toMatchObject({orgId:org.body._id,role:'Organization Admin',mustChangePassword:true})
+    await newlyProvisionedAdmin.get('/api/users').expect(403)
+    const permanentPassword='new-fictional-password'
+    await mutate(newlyProvisionedAdmin,'patch','/api/session/password').send({currentPassword:password,newPassword:permanentPassword}).expect(200)
+    await newlyProvisionedAdmin.get('/api/users').expect(200)
+    const input={name:'Provisioned Account',email:'provisioned-user@example.test',password}
+    await mutate(newlyProvisionedAdmin,'post','/api/users').send({...input,role:'Organization Admin'}).expect(422)
+    await mutate(newlyProvisionedAdmin,'post','/api/signup').send(input).expect(404)
+    const roles=['Customer','Claims Officer','Reviewer']
+    for (const role of roles) {
+      const email='provisioned-'+role.toLowerCase().replace(' ','-')+'@example.test'
+      const created=await mutate(newlyProvisionedAdmin,'post','/api/users').send({...input,role,email}).expect(201)
+      expect(created.body).toMatchObject({orgId:org.body._id,role,mustChangePassword:true})
+      expect(created.body).not.toHaveProperty('passwordHash')
+      const fresh=await signIn(email)
+      await fresh.get('/api/claims').expect(403)
+    }
+    const customerEmail='provisioned-customer@example.test'
+    const provisioned=await signIn(customerEmail)
+    const oldSession=await signIn(customerEmail)
+    const change=(currentPassword:string,newPassword:string)=>mutate(provisioned,'patch','/api/session/password').send({currentPassword,newPassword})
+    await change('incorrect-password',permanentPassword).expect(422)
+    await provisioned.get('/api/claims').expect(403)
+    await change(password,password).expect(422)
+    const changed=await change(password,permanentPassword).expect(200)
+    expect(changed.body.mustChangePassword).toBe(false)
+    await provisioned.get('/api/claims').expect(200)
+    await oldSession.get('/api/me').expect(401)
+    await mutate(oldSession,'post','/api/session/refresh').expect(401)
+    await mutate(makeAgent(),'post','/api/session').send({email:customerEmail,password}).expect(401)
+    await signIn(customerEmail,permanentPassword)
+    await change(permanentPassword,'another-demo-password').expect(200)
+    await signIn(customerEmail,'another-demo-password')
+  },30000)
+
   it('validates forms, protects documents, and keeps existing claims on their original release',async()=>{
     const {route,claim,release}=await newClaim()
     await customer2.get(route).expect(404)

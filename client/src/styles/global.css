@@ -22,10 +22,13 @@ small{display:block;color:var(--muted);font-size:.76rem;margin-top:.2rem}
 .sidebar nav{display:grid;gap:.35rem}
 .sidebar nav a{color:var(--muted);display:flex;align-items:center;gap:.72rem;padding:.68rem .75rem;font-weight:600;font-size:.89rem;border-radius:8px}
 .sidebar nav a:hover,.sidebar nav .active{color:#086b60;background:var(--pale);text-decoration:none}
-.profile{margin-top:auto;border-top:1px solid var(--line);padding-top:1rem;display:flex;align-items:center;gap:.52rem;font-size:.8rem}
+.account-controls{margin-top:auto;display:grid;gap:.5rem}
+.profile{border-top:1px solid var(--line);padding-top:1rem;display:flex;align-items:center;gap:.52rem;font-size:.8rem}
 .profile>div{flex:1;min-width:0}
 .avatar{display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:#c9e8e0;color:#075e57;font-weight:700;flex:none}
 .workspace{width:min(100%,1510px);margin:0 auto;padding:2.1rem clamp(1rem,3vw,3rem) 4rem}
+.password-gate{min-height:100vh;display:grid;align-content:center;justify-items:center}
+.password-page{width:min(100%,32rem)}
 .page-heading{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.55rem}
 .page-heading p,.muted{color:var(--muted);font-size:.9rem}
 .page-heading p{margin-top:.48rem}

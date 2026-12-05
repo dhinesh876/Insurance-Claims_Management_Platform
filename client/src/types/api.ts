@@ -1,7 +1,7 @@
 import type { Answers, Configuration, Role, Status } from '../../../shared'
 
 /** Public request/response shapes consumed by feature pages. */
-export interface Viewer { id: string; orgId?: string; name: string; email: string; role: Role }
+export interface Viewer { id: string; orgId?: string; name: string; email: string; role: Role; mustChangePassword: boolean }
 export interface Product { _id: string; name: string; type: string; description: string; draft?: Configuration; current?: string; sequence: number }
 export interface Release { _id: string; number: number; config: Configuration; insuranceType: string }
 export interface Evidence { _id: string; label: string; filename: string; state: 'Pending' | 'Verified' | 'Rejected'; comment?: string }

@@ -21,7 +21,7 @@ export async function fetchWithSession(route: string, method = 'GET', data?: unk
     body: data === undefined ? undefined : multipart ? data : JSON.stringify(data),
   })
   const response = await send()
-  if (response.status === 401 && route !== '/session' && route !== '/signup') {
+  if (response.status === 401 && route !== '/session') {
     if (await refreshAccess()) return send()
     if (route !== '/me') window.dispatchEvent(new Event('claimflow-session-expired'))
   }

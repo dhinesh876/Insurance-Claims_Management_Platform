@@ -55,11 +55,11 @@ All seeded accounts use the password you entered in `SEED_DEFAULT_PASSWORD` or t
 | Reviewer | `reviewer@harbor.example` |
 | Customer | `customer@harbor.example` |
 
-To register a fresh customer, choose **Create an account** on the sign-in page, enter a fictional email, and use `harbor`, `cedar`, or `summit` as the organization code. The code links the account to the chosen insurer and grants Customer access. Staff accounts are created through the admin directory.
+Super Admins create organizations and their first Organization Admin in **Organizations**. Organization Admins create Customer, Claims Officer, and Reviewer accounts in **Team directory**. Each new account must change its temporary password after signing in with it. For a later change, open **Change Password** under the account controls. Existing seeded accounts can sign in with their demo password and change it voluntarily.
 
 ## Architecture
 
-React and Express run in one application with MongoDB and Mongoose. The Vite development server proxies API calls to Express. In the Docker build, Express serves both the compiled React app and the API. Passwords are hashed with bcrypt. Sign-in and signup issue a 15-minute JWT access token and a rotating JWT refresh token with a seven-day session limit. Both use HTTP-only cookies. MongoDB stores a digest of the current refresh token, and sign-out revokes the session. Set `COOKIE_SECURE=true` when serving over HTTPS. Existing sessions from earlier versions require a fresh sign-in. Every organization-scoped API query derives the tenant from the active account. Customer claim access is further scoped to ownership, and only assigned staff can act on a stage.
+React and Express run in one application with MongoDB and Mongoose. The Vite development server proxies API calls to Express. In the Docker build, Express serves both the compiled React app and the API. Passwords are hashed with bcrypt. Sign-in issues a 15-minute JWT access token and a rotating JWT refresh token with a seven-day session limit by default. Both use HTTP-only cookies. MongoDB stores a digest of the current refresh token. Sign-out revokes the current session. A password change verifies the current password, invalidates older sessions, and issues a replacement session to the user. Workspace routes require permanent credentials. Set `COOKIE_SECURE=true` when serving over HTTPS. Every organization-scoped API query derives the tenant from the active account. Customer claim access is further scoped to ownership, and only assigned staff can act on a stage.
 
 | Area | Location | Responsibility |
 | --- | --- | --- |
