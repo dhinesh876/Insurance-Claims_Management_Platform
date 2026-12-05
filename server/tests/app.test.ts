@@ -1,15 +1,19 @@
+import '../config.js'
+import { randomBytes } from 'node:crypto'
 import mongoose from 'mongoose'
 import jwt from 'jsonwebtoken'
-import { MongoMemoryReplSet } from 'mongodb-memory-server'
+import type { MongoMemoryReplSet } from 'mongodb-memory-server'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '../server/app'
-import { passwordHash } from '../server/auth'
-import { demoConfiguration } from '../server/demo'
-import { Claim, Organization, Product, Published, Session, User } from '../server/models'
+import { createApp } from '../src/app'
+import { passwordHash } from '../src/auth'
+import { demoConfiguration } from '../src/demo'
+import { Claim, Organization, Product, Published, Session, User } from '../src/models'
 import { checkConfiguration, type Role } from '../shared/engines'
 
 let replica: MongoMemoryReplSet | undefined
+const databaseName='claimflow_test_'+randomBytes(10).toString('hex')
+const testModels=[Organization,User,Session,Product,Published,Claim]
 const secret='claimflow-integration-test-secret-value'
 const app=createApp(secret)
 const password='fictional-integration-password'
@@ -26,9 +30,15 @@ async function signIn(email:string) {
   return agent
 }
 beforeAll(async()=>{
-  if (!process.env.TEST_MONGODB_URI) replica=await MongoMemoryReplSet.create({ replSet:{count:1,storageEngine:'wiredTiger'},binary:{version:'8.0.12'} })
-  await mongoose.connect(process.env.TEST_MONGODB_URI ?? replica!.getUri(),{dbName:'claimflow_test_'+Date.now()})
-  await Promise.all([Organization.init(),User.init(),Session.init(),Product.init(),Published.init(),Claim.init()])
+  const appUri=process.env.MONGODB_URI
+  let uri=process.env.TEST_MONGODB_URI || (appUri?.startsWith('mongodb+srv://') ? appUri : undefined)
+  if (!uri) {
+    const { MongoMemoryReplSet }=await import('mongodb-memory-server')
+    replica=await MongoMemoryReplSet.create({ replSet:{count:1,storageEngine:'wiredTiger'},binary:{version:'8.0.12'} })
+    uri=replica.getUri()
+  }
+  await mongoose.connect(uri,{dbName:databaseName,serverSelectionTimeoutMS:15000})
+  await Promise.all(testModels.map(model=>model.init()))
   const [one,two]=await Organization.create([{name:'One',slug:'one'},{name:'Two',slug:'two'}])
   const hash=await passwordHash(password)
   const roles:Record<string,Role>={admin:'Organization Admin',customer:'Customer',customer2:'Customer',officer:'Claims Officer',reviewer:'Reviewer',other:'Reviewer'}
@@ -41,9 +51,21 @@ beforeAll(async()=>{
   productId=String(product._id)
 },600_000)
 afterAll(async()=>{
-  if(mongoose.connection.readyState===1) await mongoose.connection.dropDatabase()
-  await mongoose.disconnect()
-  await replica?.stop()
+  try {
+    const database=mongoose.connection.db
+    if(database?.databaseName===databaseName) {
+      for(const model of testModels) {
+        try {
+          await database.dropCollection(model.collection.name)
+        } catch(error) {
+          if((error as { code?: number }).code!==26) throw error
+        }
+      }
+    }
+  } finally {
+    await mongoose.disconnect()
+    await replica?.stop()
+  }
 })
 async function newClaim() {
   const created=await mutate(customer,'post','/api/claims').send({productId}).expect(201)
@@ -172,4 +194,3 @@ describe('ClaimFlow tenant and approval API',()=>{
     expect((await customer.get('/api/dashboard').expect(200)).body.metrics.approved).toBe(2)
   },30000)
 })
-

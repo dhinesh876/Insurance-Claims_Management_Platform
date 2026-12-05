@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Download, FileText, Plus, Upload } from 'lucide-react'
-import { requiredDocuments, ruleContext, validateForm, type Answers, type Field } from '../shared/engines'
+import { requiredDocuments, ruleContext, validateForm, type Answers, type Field } from '../../server/shared/engines'
 import { api, ApiError, currency, date, fetchWithSession, type Claim, type Release, type Viewer } from './api'
 import { Empty, FieldLabel, Header, Message, Status, useApi } from './components'
 
@@ -160,4 +160,3 @@ function ClaimDetails({ initial, viewer, route }: { initial:Detail; viewer:Viewe
     </aside></div>
   </>
 }
-

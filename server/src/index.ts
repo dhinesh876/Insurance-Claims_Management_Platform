@@ -1,4 +1,3 @@
-import 'dotenv/config'
 import mongoose from 'mongoose'
 import { createApp } from './app'
 import { Claim, Organization, Product, Published, Session, User } from './models'

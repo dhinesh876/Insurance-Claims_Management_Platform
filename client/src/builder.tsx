@@ -4,7 +4,7 @@ import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowLeft, GripVertical, Plus, Trash2 } from 'lucide-react'
-import { fieldSchema, reviewRoles, type Condition, type Configuration, type Field, type Stage } from '../shared/engines'
+import { fieldSchema, reviewRoles, type Condition, type Configuration, type Field, type Stage } from '../../server/shared/engines'
 import { api, type Product, type Release } from './api'
 import { Empty, FieldLabel, Header, Message, Status, useApi } from './components'
 
@@ -160,4 +160,3 @@ function Editor({ product }: {product?:Product}) {
     </section>
   </>
 }
-

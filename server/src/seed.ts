@@ -1,4 +1,4 @@
-import 'dotenv/config'
+import '../config.js'
 import mongoose from 'mongoose'
 import { seedDemo } from './demo'
 import { Claim, Organization, Product, Published, User } from './models'

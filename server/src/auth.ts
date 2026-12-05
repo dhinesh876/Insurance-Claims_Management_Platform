@@ -30,7 +30,10 @@ type TokenKind = keyof typeof cookiePath
 const cookieName = (kind: TokenKind) => 'claimflow_' + kind
 const digest = (token: string) => createHash('sha256').update(token).digest('hex')
 const cookieOptions = (kind: TokenKind) => ({
-  httpOnly: true, sameSite: 'strict' as const, secure: process.env.COOKIE_SECURE === 'true', path: cookiePath[kind],
+  httpOnly: true,
+  sameSite: process.env.COOKIE_SECURE === 'true' && process.env.COOKIE_SAME_SITE === 'none' ? 'none' as const : 'strict' as const,
+  secure: process.env.COOKIE_SECURE === 'true',
+  path: cookiePath[kind],
 })
 function readToken(req: Request, secret: string, kind: TokenKind, ignoreExpiration = false) {
   const prefix = cookieName(kind) + '='

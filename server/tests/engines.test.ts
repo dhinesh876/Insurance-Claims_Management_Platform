@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkConfiguration, nextStage, requiredDocuments, ruleContext, validateForm } from '../shared/engines'
-import { demoConfiguration } from '../server/demo'
+import { demoConfiguration } from '../src/demo'
 
 describe('configuration engines', () => {
   it('renders conditional repeatable fields and ignores hidden inputs', () => {
@@ -38,4 +38,3 @@ describe('configuration engines', () => {
     expect(nextStage(config.workflow,review,ruleContext({},100_001,'Vehicle'))?.id).toBe('senior')
   })
 })
-

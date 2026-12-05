@@ -33,6 +33,14 @@ npm.cmd run dev
 
 Open http://localhost:5173.
 
+Install dependencies once from the project root. The root npm commands run both workspaces. To use separate terminals, run `npm run dev --workspace server` for the Express API and `npm run dev --workspace client` for Vite.
+
+### Browser origins and DNS
+
+The server entry point is `server/index.js`. It loads the root `.env` and delegates to the TypeScript server. Set `DNS_SERVERS=8.8.8.8,1.1.1.1` if you need those DNS resolvers for Atlas. The system DNS settings are used by default.
+
+The API allows credentialed requests from the exact browser origins configured in `CORS_ORIGINS` as a comma-separated list. When omitted, the server uses the supplied localhost, LAN, GitHub Pages, and Capacitor origins. For a separately hosted frontend, set `VITE_API_URL` in `client/.env.local` to the API host without a trailing `/api`. Leave it blank for the local Vite proxy. If the API and frontend are on different sites, use HTTPS and set `COOKIE_SECURE=true` and `COOKIE_SAME_SITE=none` on the API. Cookie-based login still depends on the browser or WebView allowing cookies for that API site.
+
 ## Demo logins
 
 All seeded accounts use the password you entered in `DEMO_PASSWORD`. The seeder adds three fictional organizations, 22 user accounts, 15 products, 15 published forms and workflows, and 105 claims. Rerunning it preserves claims and existing accounts. The other tenant domains are `cedar.example` and `summit.example`.
@@ -53,10 +61,10 @@ React and Express run in one application with MongoDB and Mongoose. The Vite dev
 
 | Area | Location | Responsibility |
 | --- | --- | --- |
-| Configuration engines | `shared/engines.ts` | JSON Schema generation and rendering metadata, field dependencies, shared validation, structured rules, and workflow route selection |
-| API | `server/app.ts` | Authentication, tenant directories, product publication, uploads, notifications, claim search, and reporting |
-| Claims | `server/claims.ts` | Drafts, eligibility checks, assignments, permitted transitions, decisions, escalation and audit events |
-| Client | `src/` | Role-specific navigation, builders, dynamic claim forms, dashboard and approval queue |
+| Configuration engines | `server/shared/engines.ts` | JSON Schema generation and rendering metadata, field dependencies, shared validation, structured rules, and workflow route selection |
+| API | `server/src/app.ts` | Authentication, tenant directories, product publication, uploads, notifications, claim search, and reporting |
+| Claims | `server/src/claims.ts` | Drafts, eligibility checks, assignments, permitted transitions, decisions, escalation and audit events |
+| Client | `client/src/` | Role-specific navigation, builders, dynamic claim forms, dashboard and approval queue |
 
 Publishing creates an immutable release that binds the form schema, approval stages, product rules and coverage. A MongoDB transaction inserts that release and advances the product pointer. Draft claims check the current release. When a new release appears, customers review it before saving and submitting. Submitted claims always resolve their pinned release. A claim revision protects concurrent writes. Each action records audit data and any notification with the same claim update.
 
@@ -70,7 +78,9 @@ npm test
 npm run build
 ```
 
-The integration tests use a disposable MongoDB replica set. The first run may download a MongoDB binary. Set `MONGOMS_SYSTEM_BINARY` to the path to a compatible local `mongod` or set `TEST_MONGODB_URI` to a local replica set to reuse it. Tests create and drop a uniquely named test database. Test coverage includes tenant isolation, role and assignment checks, evidence access, server-side validation, conditional and calculated fields, information requests, duplicate decisions, and both v1 and v2 approval paths.
+With an Atlas SRV URI in `.env`, the integration tests use that cluster and skip the local MongoDB binary download. They override the database name with a unique `claimflow_test_...` name on every run and remove only the collections created there by the tests. Set `TEST_MONGODB_URI` to use a separate test connection if the application credentials lack permissions on the temporary database. Without an external test connection, the tests can start a disposable local MongoDB replica set. Set `MONGOMS_SYSTEM_BINARY` to reuse a compatible local executable.
+
+Test coverage includes tenant isolation, role and assignment checks, JWT refresh, evidence access, server-side validation, conditional and calculated fields, information requests, duplicate decisions, and both v1 and v2 approval paths.
 
 ## Decisions
 

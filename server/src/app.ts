@@ -1,8 +1,10 @@
 import express, { type Request, type Response } from 'express'
+import cors from 'cors'
 import mongoose, { Types } from 'mongoose'
 import multer from 'multer'
 import path from 'node:path'
 import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { ZodError, z } from 'zod'
 import { checkConfiguration, configurationSchema, roles, statuses } from '../shared/engines'
 import { authenticate, endSession, HttpError, organization, passwordHash, profile, refreshSession, requireRole, setSession, verifyPassword } from './auth'
@@ -18,6 +20,18 @@ const signupInput = z.object({ name, email, password, organizationCode: organiza
 const productInput = z.object({ name, type: name, description: z.string().trim().max(500), draft: configurationSchema })
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 2, parts: 4 } })
 const publishedProjection = { jsonSchema: 1, config: 1, insuranceType: 1, number: 1, productId: 1 }
+const defaultOrigins = [
+  'https://dhinesh876.github.io',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://10.26.53.182:5173',
+  'capacitor://localhost',
+  'https://localhost',
+  'http://localhost',
+  'http://localhost:5000',
+  'http://localhost:8000',
+  'http://localhost:500',
+]
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value)
 const filters = z.object({
   q: z.string().max(100).optional(), status: z.enum(statuses).optional(), type: z.string().max(100).optional(),
@@ -50,7 +64,24 @@ function fileType(buffer: Buffer) {
 
 export function createApp(secret: string) {
   const app = express()
+  const configuredOrigins = process.env.CORS_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean)
+  const allowedOrigins = new Set(configuredOrigins?.length ? configuredOrigins : defaultOrigins)
   app.disable('x-powered-by')
+  app.use('/api', cors<Request>((req, callback) => {
+    const origin = req.get('Origin')
+    const host = req.get('Host')
+    const sameOrigin = host && (origin === `${req.protocol}://${host}` ||
+      (process.env.COOKIE_SECURE === 'true' && origin === `https://${host}`))
+    if (origin && !sameOrigin && !allowedOrigins.has(origin)) {
+      callback(new HttpError(403, 'Origin is not allowed by CORS.'))
+      return
+    }
+    callback(null, {
+      origin: origin ?? false,
+      credentials: true,
+      allowedHeaders: ['Content-Type', 'X-ClaimFlow'],
+    })
+  }))
   app.use(express.json({ limit: '256kb' }))
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
@@ -290,7 +321,7 @@ export function createApp(secret: string) {
     res.json({ metrics: report.metrics[0] ?? {}, products: report.products, approaching: report.approaching })
   })
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'API route not found.' }) })
-  const dist = path.resolve('dist')
+  const dist = fileURLToPath(new URL('../../client/dist/', import.meta.url))
   if (existsSync(path.join(dist, 'index.html'))) {
     app.use(express.static(dist))
     app.get('/{*route}', (_req, res) => res.sendFile(path.join(dist, 'index.html')))

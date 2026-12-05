@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowUpRight, Bell, ClipboardList, Clock3, CircleCheck, CircleX, Wallet } from 'lucide-react'
-import { statuses, roles } from '../shared/engines'
+import { statuses, roles } from '../../server/shared/engines'
 import { api, currency, date, type Claim, type Event, type Product, type Viewer } from './api'
 import { Empty, FieldLabel, Header, Message, percent, Status, useApi } from './components'
 
@@ -114,4 +114,3 @@ export function AdminDirectory({ organizations = false }: { organizations?: bool
     <button className="button primary" disabled={busy}>{organizations ? 'Create organization' : 'Create account'}</button>
   </form></div></>
 }
-

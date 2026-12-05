@@ -1,0 +1,32 @@
+{
+  "name": "@claimflow/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch index.js",
+    "start": "tsx index.js",
+    "seed": "tsx src/seed.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.15.0",
+    "multer": "^2.0.2",
+    "zod": "^3.25.0",
+    "cors": "^2.8.6"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.2",
+    "@types/jsonwebtoken": "^9.0.9",
+    "@types/multer": "^2.0.0",
+    "@types/supertest": "^6.0.3",
+    "mongodb-memory-server": "^10.1.4",
+    "supertest": "^7.1.1",
+    "tsx": "^4.19.4",
+    "vitest": "^3.1.4",
+    "@types/cors": "^2.8.19"
+  }
+}
