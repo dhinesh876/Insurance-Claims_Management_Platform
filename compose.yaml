@@ -1,0 +1,33 @@
+services:
+  mongo:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - claimflow-data:/data/db
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --eval
+          'try { rs.status(); if (!db.hello().isWritablePrimary) quit(1) } catch (error) { if (error.code === 94) rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo:27017"}]}); quit(1) }'
+      interval: 4s
+      timeout: 5s
+      retries: 30
+  app:
+    build: .
+    environment:
+      PORT: 3000
+      MONGODB_URI: mongodb://mongo:27017/claimflow?replicaSet=rs0&directConnection=true
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+volumes:
+  claimflow-data:
+
