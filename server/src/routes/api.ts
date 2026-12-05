@@ -1,3 +1,4 @@
+import type { AuthConfig } from '../config/env'
 import type { Express } from 'express'
 import { requireSession } from '../middleware/authentication'
 import { verifyMutationRequest } from '../middleware/request-verification'
@@ -14,12 +15,12 @@ import { registerNotificationsRoutes } from '../modules/notifications/notificati
 import { registerDashboardRoutes } from '../modules/dashboard/dashboard.routes'
 
 /** Register public endpoints first, then protect every feature route. */
-export function registerApi(app: Express, secret: string) {
+export function registerApi(app: Express, auth: AuthConfig) {
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
   app.use('/api', verifyMutationRequest)
-  registerAuthRoutes(app, secret)
-  app.use('/api', requireSession(secret))
+  registerAuthRoutes(app, auth)
+  app.use('/api', requireSession(auth))
   app.get('/api/me', (_req, res) => res.json(profile(user(res))))
   registerOrganizationsRoutes(app)
   registerUsersRoutes(app)

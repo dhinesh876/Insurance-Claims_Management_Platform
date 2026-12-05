@@ -1,3 +1,4 @@
+import { bcryptRounds, type AuthConfig } from '../../config/env'
 import type { Express } from 'express'
 import type { Request } from 'express'
 import { z } from 'zod'
@@ -9,7 +10,9 @@ import { endSession, passwordHash, profile, refreshSession, setSession, verifyPa
 const signupInput = z.object({ name, email, password, organizationCode: organizationSlug }).strict()
 
 /** Register signup, sign-in, refresh, and sign-out before access-token middleware. */
-export function registerAuthRoutes(app: Express, secret: string) {
+export function registerAuthRoutes(app: Express, auth: AuthConfig) {
+  // Match the configured bcrypt work factor for unknown accounts.
+  const dummyHash = '$2b$' + String(bcryptRounds()).padStart(2, '0') + '$C6UzMDM.H6dfI/f/IKcEe.9.AO7i0vPzEw5zFqFTAlYbj35ofX1QW'
   const attempts = new Map<string, { count: number; expires: number }>()
   function limitAuthAttempts(req: Request, kind: 'login' | 'signup', limit: number) {
     const now = Date.now()
@@ -29,7 +32,7 @@ export function registerAuthRoutes(app: Express, secret: string) {
       orgId: org._id, name: input.name, email: input.email,
       passwordHash: await passwordHash(input.password), role: 'Customer', active: true,
     })
-    await setSession(res, account, secret)
+    await setSession(res, account, auth)
     res.status(201).json(profile(account))
   })
   app.post('/api/session', async (req, res) => {
@@ -37,11 +40,11 @@ export function registerAuthRoutes(app: Express, secret: string) {
     const input = z.object({ email, password: z.string().min(1).max(128) }).parse(req.body)
     const user = await User.findOne({ email: input.email, active: true }).select('+passwordHash').lean()
     // A dummy hash keeps unknown-account lookups on the password-verification path.
-    const valid = await verifyPassword(input.password, user?.passwordHash ?? '$2b$12$C6UzMDM.H6dfI/f/IKcEe.9.AO7i0vPzEw5zFqFTAlYbj35ofX1QW')
+    const valid = await verifyPassword(input.password, user?.passwordHash ?? dummyHash)
     if (!user || !valid) throw new HttpError(401, 'Email or password is incorrect.')
-    await setSession(res, user, secret)
+    await setSession(res, user, auth)
     res.json(profile(user))
   })
-  app.post('/api/session/refresh', async (req, res) => { await refreshSession(req, res, secret); res.sendStatus(204) })
-  app.delete('/api/session', async (req, res) => { await endSession(req, res, secret); res.sendStatus(204) })
+  app.post('/api/session/refresh', async (req, res) => { await refreshSession(req, res, auth); res.sendStatus(204) })
+  app.delete('/api/session', async (req, res) => { await endSession(req, res, auth); res.sendStatus(204) })
 }

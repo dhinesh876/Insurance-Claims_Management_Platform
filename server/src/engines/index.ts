@@ -1,6 +1,4 @@
-// The client shares these pure schema and validation functions with the API.
-export * from './schema'
+// Server-only compilation and workflow routing build on the shared validation contract.
+export * from '../../../shared'
 export { checkConfiguration, formFromSchema, type PublishedForm } from './form/compile'
-export { validateForm } from './validation/validate'
-export { matches, requiredDocuments, ruleContext } from './rules/evaluate'
 export { nextStage } from './workflow/route'

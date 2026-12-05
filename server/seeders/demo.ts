@@ -1,5 +1,6 @@
 import { Types } from 'mongoose'
 import { checkConfiguration, configurationSchema, validateForm, type Configuration, type Role, type Status } from '../src/engines'
+import { defaultSlaHours } from '../src/config/env'
 import { passwordHash } from '../src/modules/auth/auth.service'
 import { Claim, Organization, Product, Published, User } from '../src/common/database/models'
 
@@ -20,7 +21,7 @@ export const demoRoles: Array<{key:string;role:Role;name:string}> = [
 export function demoConfiguration(type = 'Vehicle', coverageLimit = 500_000): Configuration {
   const vehicle = type === 'Vehicle'
   return configurationSchema.parse({
-    coverageLimit, slaHours:72, eligibility:[{field:'policyActive',operator:'eq',value:true}],
+    coverageLimit, slaHours:defaultSlaHours(), eligibility:[{field:'policyActive',operator:'eq',value:true}],
     documents:[{label:vehicle?'Repair estimate':'Supporting invoice'}, ...(vehicle ? [{label:'Incident report',when:{field:'involved',operator:'eq',value:true}}] : [])],
     form:{fields:[
       {id:'policy',label:'Policy reference',type:'text',required:true},

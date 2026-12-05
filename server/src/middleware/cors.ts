@@ -19,6 +19,7 @@ const defaultOrigins = [
 export function apiCors() {
   const configuredOrigins = process.env.CORS_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean)
   const allowedOrigins = new Set(configuredOrigins?.length ? configuredOrigins : defaultOrigins)
+  if (process.env.CLIENT_URL) allowedOrigins.add(new URL(process.env.CLIENT_URL).origin)
   return cors<Request>((req, callback) => {
     const origin = req.get('Origin')
     const host = req.get('Host')

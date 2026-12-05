@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken'
 import type { MongoMemoryReplSet } from 'mongodb-memory-server'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { mongoUri } from '../../src/config/env'
 import { createApp } from '../../src/app'
 import { passwordHash } from '../../src/modules/auth/auth.service'
 import { demoConfiguration } from '../../seeders/demo'
@@ -16,7 +17,8 @@ let replica: MongoMemoryReplSet | undefined
 const databaseName='claimflow_test_'+randomBytes(10).toString('hex')
 const testModels=[Organization,User,Session,Product,Published,Claim]
 const secret='claimflow-integration-test-secret-value'
-const app=createApp(secret)
+const refreshSecret='separate-claimflow-refresh-test-secret'
+const app=createApp({ accessSecret:secret, refreshSecret, accessSeconds:900, refreshSeconds:604800 })
 const password='fictional-integration-password'
 const makeAgent=()=>request.agent(app)
 type Agent=ReturnType<typeof makeAgent>
@@ -29,7 +31,7 @@ async function signIn(email:string) {
   return agent
 }
 beforeAll(async()=>{
-  const appUri=process.env.MONGODB_URI
+  const appUri=mongoUri()
   let uri=process.env.TEST_MONGODB_URI || (appUri?.startsWith('mongodb+srv://') ? appUri : undefined)
   if (!uri) {
     const { MongoMemoryReplSet }=await import('mongodb-memory-server')
@@ -86,7 +88,11 @@ describe('ClaimFlow tenant and approval API',()=>{
     }
     const firstAccess=cookie(signedIn,'access')
     const firstRefresh=cookie(signedIn,'refresh')
-    const payload=jwt.decode(firstAccess.split('=')[1]) as jwt.JwtPayload
+    const payload=jwt.verify(firstAccess.split('=')[1],secret) as jwt.JwtPayload
+    const refreshPayload=jwt.verify(firstRefresh.split('=')[1],refreshSecret) as jwt.JwtPayload
+    expect(payload.exp!-payload.iat!).toBe(900)
+    expect(refreshPayload.exp!-refreshPayload.iat!).toBe(604800)
+    expect(()=>jwt.verify(firstRefresh.split('=')[1],secret)).toThrow()
     const expired=jwt.sign({sid:payload.sid},secret,{algorithm:'HS256',subject:payload.sub,issuer:'claimflow',audience:'access',expiresIn:-1})
     await client.get('/api/me').set('Cookie','claimflow_access='+expired).expect(401)
     await client.get('/api/me').set('Cookie',firstRefresh.replace('claimflow_refresh','claimflow_access')).expect(401)

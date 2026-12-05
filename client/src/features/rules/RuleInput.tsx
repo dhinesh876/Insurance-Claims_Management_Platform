@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react'
-import type { Condition, Field } from '../../../../server/src/engines'
+import type { Condition, Field } from '../../../../shared'
 import { FieldLabel } from '../../components/ui/feedback'
 
 const operators = [['eq','Equals'],['neq','Does not equal'],['gt','Greater than'],['gte','At least'],['lt','Less than'],['lte','At most'],['includes','Contains']] as const

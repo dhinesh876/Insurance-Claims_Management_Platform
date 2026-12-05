@@ -4,6 +4,7 @@ dist
 .env
 .env.*
 tmp
+server/uploads
 output
 coverage
 *.log

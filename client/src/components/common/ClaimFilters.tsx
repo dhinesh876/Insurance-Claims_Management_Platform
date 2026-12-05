@@ -1,4 +1,4 @@
-import { statuses } from '../../../../server/src/engines'
+import { statuses } from '../../../../shared'
 import type { Product } from '../../types/api'
 import { FieldLabel } from '../ui/feedback'
 import { useApi } from '../../hooks/useApi'

@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { validateForm, type Answers, type Field } from '../../../server/src/engines'
+import { validateForm, type Answers, type Field } from '../../../shared'
 import { FieldLabel, Message } from '../components/ui/feedback'
 
 /** Render only visible fields, using shared validation for calculations and repeatable groups. */

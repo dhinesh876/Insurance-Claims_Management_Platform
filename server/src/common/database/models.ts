@@ -8,7 +8,7 @@ export interface Account { _id: Types.ObjectId; orgId?: Types.ObjectId; name: st
 export interface Org { _id: Types.ObjectId; name: string; slug: string }
 export interface InsuranceProduct { _id: Types.ObjectId; orgId: Types.ObjectId; name: string; type: string; description: string; draft?: Configuration; current?: Types.ObjectId; sequence: number }
 export interface Release { _id: Types.ObjectId; orgId: Types.ObjectId; productId: Types.ObjectId; number: number; insuranceType: string; config: Configuration; jsonSchema: PublishedForm }
-export interface Evidence { _id: Types.ObjectId; label: string; filename: string; contentType: string; data?: Buffer; state: 'Pending'|'Verified'|'Rejected'; comment?: string }
+export interface Evidence { _id: Types.ObjectId; label: string; filename: string; contentType: string; data?: Buffer; storageKey?: string; state: 'Pending'|'Verified'|'Rejected'; comment?: string }
 export interface Audit { _id: Types.ObjectId; at: Date; actor: string; kind: string; detail: string; customer?: boolean; role?: Role; recipientId?: Types.ObjectId }
 export interface ClaimRecord {
   _id: Types.ObjectId; orgId: Types.ObjectId; ownerId: Types.ObjectId; productId: Types.ObjectId; releaseId: Types.ObjectId;
@@ -53,7 +53,7 @@ export const Published = mongoose.model<Release>('PublishedRelease', release)
 
 const audit = new Schema<Audit>({ at: Date, actor: String, kind: String, detail: String, customer: Boolean, role: String, recipientId: Schema.Types.ObjectId })
 const evidence = new Schema<Evidence>({
-  label: String, filename: String, contentType: String, data: { type: Buffer, select: false }, state: String, comment: String,
+  label: String, filename: String, contentType: String, data: { type: Buffer, select: false }, storageKey: String, state: String, comment: String,
 })
 const claim = new Schema<ClaimRecord>({
   orgId: id, ownerId: id, productId: id, releaseId: id, number: String, productName: String,

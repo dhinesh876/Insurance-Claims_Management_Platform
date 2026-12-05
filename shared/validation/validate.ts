@@ -1,5 +1,5 @@
-import type { Answers, Field, Form } from '../schema'
-import { matches } from '../rules/evaluate'
+import type { Answers, Field, Form } from '../types/schema'
+import { matches } from './evaluate'
 
 /** Resolve dependencies first and detect cycles before evaluating or publishing fields. */
 function dependencies(field: Field) {

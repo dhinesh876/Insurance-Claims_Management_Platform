@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import { requiredDocuments, ruleContext, validateForm, type Answers } from '../../../../server/src/engines'
+import { requiredDocuments, ruleContext, validateForm, type Answers } from '../../../../shared'
 import { api, ApiError, fetchWithSession } from '../../lib/api'
 import { Empty, FieldLabel, Message, Status } from '../../components/ui/feedback'
 import { Header } from '../../components/layout/Header'

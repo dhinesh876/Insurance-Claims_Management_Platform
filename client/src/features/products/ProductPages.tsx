@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Plus } from 'lucide-react'
-import type { Configuration, Field } from '../../../../server/src/engines'
+import type { Configuration, Field } from '../../../../shared'
 import { Empty, FieldLabel, Message, Status } from '../../components/ui/feedback'
 import { Header } from '../../components/layout/Header'
 import { useApi } from '../../hooks/useApi'
@@ -11,8 +11,8 @@ import { FormBuilder, makeField } from '../form-builder/FormBuilder'
 import { WorkflowEditor } from '../workflow-builder/WorkflowEditor'
 import { defaultRule, RuleInput, type Choice } from '../rules/RuleInput'
 
-const initialDraft = ():Configuration => ({
-  coverageLimit:250000, slaHours:72, eligibility:[], documents:[],
+const initialDraft = (slaHours: number):Configuration => ({
+  coverageLimit:250000, slaHours, eligibility:[], documents:[],
   form:{ fields:[{...makeField(),id:'description',label:'Describe the incident',required:true}] },
   workflow:{ stages:[{ id:'verify',label:'Initial verification',role:'Claims Officer',next:'review',routes:[],allowReject:true }, { id:'review',label:'Claim review',role:'Reviewer',routes:[],allowReject:true }] },
 })
@@ -26,22 +26,27 @@ export function ProductsPage() {
 export function ProductPage() {
   const {id}=useParams()
   const {data,error}=useApi<Product[]>('/products')
-  if(id==='new') return <Editor key="new"/>
+  if(id==='new') return <NewProduct/>
   if(error) return <Message>{error}</Message>
   if(!data) return <Empty>Loading configuration…</Empty>
   const product=data.find(item=>item._id===id)
   return product ? <Editor key={id} product={product}/> : <Empty>Product not found.</Empty>
+}
+function NewProduct() {
+  const { data, error } = useApi<{ slaHours: number }>('/products/defaults')
+  if (error) return <Message>{error}</Message>
+  return data ? <Editor defaultSla={data.slaHours}/> : <Empty>Loading product defaults…</Empty>
 }
 function VersionHistory({ id, revision }: {id:string;revision:number}) {
   const {data,error}=useApi<Array<{_id:string;number:number;createdAt:string}>>('/products/'+id+'/versions?ref='+revision)
   return <><Message>{error}</Message><div className="toolbar">{data?.map(item => <Status key={item._id}>{'v'+item.number}</Status>)}{data && !data.length && <p>No published releases.</p>}</div></>
 }
 /** Coordinate the draft editors and publish a version after saving. */
-function Editor({ product }: {product?:Product}) {
+function Editor({ product, defaultSla = 72 }: {product?:Product; defaultSla?:number}) {
   const [name,setName]=useState(product?.name??'')
   const [type,setType]=useState(product?.type??'')
   const [description,setDescription]=useState(product?.description??'')
-  const [draft,setDraft]=useState<Configuration>(product?.draft??initialDraft)
+  const [draft,setDraft]=useState<Configuration>(()=>product?.draft??initialDraft(defaultSla))
   const [version,setVersion]=useState(product?.sequence??0)
   const [tab,setTab]=useState('Product rules')
   const [busy,setBusy]=useState(false)

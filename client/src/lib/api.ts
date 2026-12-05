@@ -3,7 +3,8 @@ export class ApiError extends Error {
   constructor(public status: number, message: string, public details: Record<string,string> = {}) { super(message) }
 }
 let pendingRefresh: Promise<boolean> | undefined
-const apiBase = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '') + '/api'
+const configuredApi = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
+const apiBase = configuredApi.endsWith('/api') ? configuredApi : configuredApi + '/api'
 // Share one refresh request per tab and serialize it across tabs when Web Locks is available.
 function refreshAccess() {
   if (!pendingRefresh) {

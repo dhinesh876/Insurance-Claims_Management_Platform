@@ -8,11 +8,13 @@ import { HttpError } from '../../common/errors/http-error'
 import { objectId } from '../../common/database/object-id'
 import { canReview, claimResponse, getClaim } from '../claims/claims.service'
 import { audit } from '../audit/audit-event'
-import { fileType, upload } from '../../storage/evidence'
+import { evidenceUpload, fileType, readEvidence, removeStoredEvidence, storeEvidence } from '../../storage/evidence'
+import { uploadConfig } from '../../config/env'
 import { name } from '../users/user-input'
 
 /** Apply claim access and revision checks before modifying or serving private evidence. */
 export function registerDocumentsRoutes(app: Express) {
+  const upload = evidenceUpload()
   app.post('/api/claims/:id/documents', async (req, res, next) => {
     requireRole(user(res), 'Customer')
     res.locals.claim = await getClaim(user(res), req.params.id)
@@ -22,14 +24,19 @@ export function registerDocumentsRoutes(app: Express) {
     const claim = res.locals.claim
     const { label, revision } = z.object({ label: name, revision: z.coerce.number().int().nonnegative() }).parse(req.body)
     if (claim.revision !== revision) throw new HttpError(409, 'The claim changed. Reload and try again.')
-    const type = req.file && fileType(req.file.buffer)
-    if (!type || !req.file) throw new HttpError(422, 'Upload a PDF, PNG or JPEG file no larger than 2 MB.')
+    const type = req.file && fileType(req.file)
+    if (!type || !req.file) throw new HttpError(422, 'Upload an allowed file no larger than ' + uploadConfig().maxMb + ' MB.')
     if (claim.documents.length >= 6) throw new HttpError(422, 'A claim can contain up to six evidence files.')
-    const file = { _id: new Types.ObjectId(), label, filename: path.basename(req.file.originalname).slice(0,160), contentType: type, state: 'Pending', data: req.file.buffer }
+    const fileId = new Types.ObjectId()
+    const storage = await storeEvidence(String(fileId), req.file.buffer)
+    const file = { _id: fileId, label, filename: path.basename(req.file.originalname).slice(0,160), contentType: type, state: 'Pending', ...storage }
     const updated = await Claim.findOneAndUpdate({ _id: claim._id, orgId: claim.orgId, revision }, {
       $push: { documents: file, audit: audit(user(res), 'Evidence uploaded', label) }, $inc: { revision: 1 },
     }, { new: true }).lean()
-    if (!updated) throw new HttpError(409, 'The claim changed. Reload and try again.')
+    if (!updated) {
+      await removeStoredEvidence(file.storageKey)
+      throw new HttpError(409, 'The claim changed. Reload and try again.')
+    }
     res.status(201).json({ claim: claimResponse(updated), documentId: file._id })
   })
   app.get('/api/claims/:id/documents/:doc', async (req, res) => {
@@ -37,8 +44,10 @@ export function registerDocumentsRoutes(app: Express) {
     const id = new Types.ObjectId(objectId.parse(req.params.doc))
     const result = await Claim.collection.findOne({ _id: claim._id, orgId: claim.orgId, 'documents._id': id }, { projection: { documents: { $elemMatch: { _id: id } } } })
     const doc = result?.documents[0]
-    if (!doc?.data) throw new HttpError(404, 'Document not found.')
-    const data = Buffer.isBuffer(doc.data) ? doc.data : Buffer.from((doc.data as unknown as { buffer: Uint8Array }).buffer)
+    if (!doc) throw new HttpError(404, 'Document not found.')
+    const embedded = doc.data && (Buffer.isBuffer(doc.data) ? doc.data : Buffer.from((doc.data as unknown as { buffer: Uint8Array }).buffer))
+    const data = doc.storageKey ? await readEvidence(doc.storageKey) : embedded
+    if (!data) throw new HttpError(404, 'Document not found.')
     res.set('X-Content-Type-Options', 'nosniff')
     res.attachment(doc.filename).type(doc.contentType).send(data)
   })
@@ -59,6 +68,7 @@ export function registerDocumentsRoutes(app: Express) {
       $push: { audit: audit(actor, 'Evidence removed', file.label) },
     }, { new: true }).lean()
     if (!result) throw new HttpError(409, 'The claim changed. Reload and try again.')
+    await removeStoredEvidence(file.storageKey)
     res.json(claimResponse(result))
   })
   app.patch('/api/claims/:id/documents/:doc', async (req, res) => {

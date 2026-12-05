@@ -1,4 +1,4 @@
-import type { Answers, Configuration, Role, Status } from '../../../server/src/engines'
+import type { Answers, Configuration, Role, Status } from '../../../shared'
 
 /** Public request/response shapes consumed by feature pages. */
 export interface Viewer { id: string; orgId?: string; name: string; email: string; role: Role }

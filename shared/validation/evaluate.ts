@@ -1,4 +1,4 @@
-import type { Answers, Condition, Configuration } from '../schema'
+import type { Answers, Condition, Configuration } from '../types/schema'
 
 /** Evaluate an allowlisted comparison against an answer or routing context value. */
 export function matches(rule: Condition, data: Answers) {

@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { reviewRoles, type Stage } from '../../../../server/src/engines'
+import { reviewRoles, type Stage } from '../../../../shared'
 import { FieldLabel } from '../../components/ui/feedback'
 import { defaultRule, RuleInput, type Choice } from '../rules/RuleInput'
 

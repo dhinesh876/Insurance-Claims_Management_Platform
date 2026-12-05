@@ -4,5 +4,5 @@
     "moduleResolution": "Bundler", "jsx": "react-jsx", "strict": true, "noEmit": true,
     "esModuleInterop": true, "skipLibCheck": true, "resolveJsonModule": true
   },
-  "include": ["server/src", "server/seeders", "server/tests", "server/vitest.config.ts", "client/src", "client/vite.config.ts"]
+  "include": ["server/src", "server/seeders", "server/tests", "server/vitest.config.ts", "client/src", "client/vite.config.ts", "shared"]
 }

@@ -1,11 +1,7 @@
 /** Shared schemas define the JSON configuration accepted by the API and builders. */
 import { z } from 'zod'
 
-export const roles = ['Super Admin', 'Organization Admin', 'Claims Officer', 'Reviewer', 'Customer'] as const
-export type Role = typeof roles[number]
-export const reviewRoles = ['Claims Officer', 'Reviewer', 'Organization Admin'] as const
-export const statuses = ['Draft', 'Pending', 'Needs information', 'Approved', 'Rejected'] as const
-export type Status = typeof statuses[number]
+import { reviewRoles } from './roles'
 
 const key = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/).refine(value => !['constructor', 'prototype'].includes(value))
 const label = z.string().trim().min(1).max(100)

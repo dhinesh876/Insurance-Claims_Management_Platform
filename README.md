@@ -23,7 +23,7 @@ Open http://localhost:3000. The Docker database is bound to local loopback and i
 
 Use Node.js 22 or newer and a MongoDB replica set. A local single-node replica set works, and so does an Atlas cluster. Transactions used when publishing products and provisioning organizations require replica-set or sharded-cluster support.
 
-For Atlas, allow your machine's IP in the Atlas project and create a database user with read/write permissions on a dedicated demo database such as `claimflow`. Paste the cluster's driver URI into `MONGODB_URI` in the ignored `.env` file, and include the demo database name in the URI. Keep `PORT=3000` and `COOKIE_SECURE=false` for the local HTTP development server. Set `JWT_SECRET` and `DEMO_PASSWORD` as described above.
+For a new setup, copy `server/.env.example` to `server/.env`. Paste the Atlas driver connection string into `MONGO_URI`, set distinct random values of at least 32 characters for `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`, and choose a fictional `SEED_DEFAULT_PASSWORD`. The new default port is `5000`. Existing installations can continue using the root `.env` with `MONGODB_URI`, `JWT_SECRET`, and `DEMO_PASSWORD`, including an existing `PORT=3000`.
 
 ```powershell
 npm.cmd ci
@@ -37,13 +37,15 @@ Install dependencies once from the project root. The root npm commands run both 
 
 ### Browser origins and DNS
 
-The server entry point is `server/index.js`. It loads the root `.env` and delegates to the TypeScript server. Set `DNS_SERVERS=8.8.8.8,1.1.1.1` if you need those DNS resolvers for Atlas. The system DNS settings are used by default.
+The server entry point is `server/index.js`. It loads the root `.env` and then `server/.env` for unset keys, before starting the TypeScript server. Set `DNS_SERVERS=8.8.8.8,1.1.1.1` if you need those DNS resolvers for Atlas.
 
-The API allows credentialed requests from the exact browser origins configured in `CORS_ORIGINS` as a comma-separated list. When omitted, the server uses the supplied localhost, LAN, GitHub Pages, and Capacitor origins. For a separately hosted frontend, set `VITE_API_URL` in `client/.env.local` to the API host without a trailing `/api`. Leave it blank for the local Vite proxy. If the API and frontend are on different sites, use HTTPS and set `COOKIE_SECURE=true` and `COOKIE_SAME_SITE=none` on the API. Cookie-based login still depends on the browser or WebView allowing cookies for that API site.
+The API accepts `CLIENT_URL` and the exact browser origins in `CORS_ORIGINS`. For a separately hosted frontend, set `VITE_API_URL` in `client/.env.local` to the API URL, optionally ending in `/api`. Leave it unset to use the Vite proxy, which follows the backend port. For cross-site deployments, use HTTPS and set `COOKIE_SECURE=true` and `COOKIE_SAME_SITE=none` on the API. Cookie-based login depends on the browser or WebView allowing those cookies.
+
+`UPLOAD_DIR` enables private filesystem storage relative to the server folder. Earlier MongoDB-backed evidence remains readable. Upload limits and types come from `MAX_FILE_SIZE_MB` and `ALLOWED_FILE_TYPES`. `DEFAULT_SLA_HOURS` sets the starting deadline on new drafts and newly seeded releases. `SLA_CRON` and the webhook settings reserve configuration for bonus features. Automatic escalation and webhook delivery are outside this version.
 
 ## Demo logins
 
-All seeded accounts use the password you entered in `DEMO_PASSWORD`. The seeder adds three fictional organizations, 22 user accounts, 15 products, 15 published forms and workflows, and 105 claims. Rerunning it preserves claims and existing accounts. The other tenant domains are `cedar.example` and `summit.example`.
+All seeded accounts use the password you entered in `SEED_DEFAULT_PASSWORD` or the legacy `DEMO_PASSWORD`. The seeder adds three fictional organizations, 22 user accounts, 15 products, 15 published forms and workflows, and 105 claims. Rerunning it preserves claims and existing accounts. The other tenant domains are `cedar.example` and `summit.example`.
 
 | Role | Demo email |
 | --- | --- |
@@ -61,14 +63,14 @@ React and Express run in one application with MongoDB and Mongoose. The Vite dev
 
 | Area | Location | Responsibility |
 | --- | --- | --- |
-| Configuration engines | `server/src/engines/` | Shared form compilation and rendering metadata, field validation, rules, and workflow route selection |
+| Configuration engines | `shared/`, `server/src/engines/` | Client/server types, Zod configuration and validation, server-side form compilation and workflow routing |
 | API | `server/src/app.ts`, `server/src/routes/`, `server/src/middleware/` | Express setup, feature route registration, session authentication, authorization, and CORS |
 | Backend features | `server/src/modules/` | Accounts, organizations, products, version publishing, claims, documents, SLA, audit, dashboards, and reporting |
 | Persistence | `server/src/common/database/`, `server/src/storage/` | MongoDB models and evidence upload validation |
 | Client | `client/src/features/`, `client/src/components/`, `client/src/routes/` | Feature screens, reusable controls, and role-based navigation |
 | Seeders and tests | `server/seeders/`, `server/tests/` | Demo data and separate unit and integration suites |
 
-Forms and workflows are edited and published as part of the product configuration. The project uses fetch and React hooks for server requests, and Vitest for the test runner. A standalone policy registry and scheduled jobs are outside the current scope. Evidence is stored privately in MongoDB.
+Forms and workflows are edited and published as part of the product configuration. The project uses fetch and React hooks for server requests, and Vitest for the test runner. A standalone policy registry and scheduled jobs are outside the current scope.
 
 The root Dockerfile and Compose file run the combined application. The workspace-specific Dockerfiles also support separate images and use the repository root as their build context. Supply the public API origin as the `VITE_API_URL` build argument for the frontend image.
 
@@ -92,7 +94,7 @@ Test coverage includes tenant isolation, role and assignment checks, JWT refresh
 
 - **Modular monolith.** Four reusable TypeScript engines share stable definitions and run without external APIs. The app uses React Hook Form where it fits, dnd-kit for keyboard-accessible field ordering, Recharts for the dashboard, plain CSS for the interface, and Vitest and Supertest for tests.
 - **Safe configuration.** The rule evaluator accepts structured comparisons and arithmetic. The publisher checks references, dependencies, and workflow graph integrity. The Organization Admin can escalate an overdue stage manually when the workflow defines an escalation role.
-- **Evidence and notifications.** For a local demo, evidence is stored privately on the claim, with six files capped at 2 MB each. This lets evidence metadata, verification and audit changes share the claim revision. Files are served as authorized downloads. Notifications are an in-app feed derived from the corresponding claim events.
+- **Evidence and notifications.** A claim supports six private files. Configured filesystem storage uses the upload size limit from the server environment, while older installations can retain the 2 MB MongoDB-backed default. Evidence metadata, verification and audit changes share the claim revision. Downloads require claim access. Notifications come from the corresponding claim events.
 - **Bonus scope.** The workflow editor uses a stage list with configurable routes. Graph editing, automatic escalation, parallel stages, webhooks, reusable templates, claim PDF exports, and deployment automation remain outside this implementation.
 
 ## Demo walkthrough

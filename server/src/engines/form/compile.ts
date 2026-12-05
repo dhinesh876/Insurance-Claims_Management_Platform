@@ -1,5 +1,5 @@
-import type { Condition, Configuration, Field, Form } from '../schema'
-import { orderFields } from '../validation/validate'
+import type { Condition, Configuration, Field, Form } from '../../../../shared/types/schema'
+import { orderFields } from '../../../../shared/validation/validate'
 
 /** Check form dependencies, workflow reachability, and administrator-defined rules before publication. */
 export function checkConfiguration(config: Configuration) {

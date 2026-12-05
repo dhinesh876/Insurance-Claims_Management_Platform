@@ -6,11 +6,18 @@ import { HttpError } from '../../common/errors/http-error'
 import { objectId } from '../../common/database/object-id'
 import { configurationSchema } from '../../engines'
 import { name } from '../users/user-input'
-
-const productInput = z.object({ name, type: name, description: z.string().trim().max(500), draft: configurationSchema })
+import { defaultSlaHours } from '../../config/env'
 
 /** List products and edit draft configuration within the current tenant. */
 export function registerProductsRoutes(app: Express) {
+  const productInput = z.object({
+    name, type: name, description: z.string().trim().max(500),
+    draft: configurationSchema.extend({ slaHours: configurationSchema.shape.slaHours.default(defaultSlaHours()) }),
+  })
+  app.get('/api/products/defaults', (_req, res) => {
+    requireRole(user(res), 'Organization Admin')
+    res.json({ slaHours: defaultSlaHours() })
+  })
   app.get('/api/products', async (_req, res) => {
     const actor = user(res)
     const filter = { orgId: organization(actor), ...(actor.role !== 'Organization Admin' && { current: { $exists: true } }) }

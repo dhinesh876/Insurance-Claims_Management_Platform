@@ -3,7 +3,7 @@ import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical, Plus, Trash2 } from 'lucide-react'
-import { fieldSchema, type Field } from '../../../../server/src/engines'
+import { fieldSchema, type Field } from '../../../../shared'
 import { FieldLabel } from '../../components/ui/feedback'
 import { defaultRule, RuleInput } from '../rules/RuleInput'
 

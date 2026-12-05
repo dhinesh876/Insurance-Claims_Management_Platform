@@ -1,16 +1,20 @@
 import '../src/config/environment.js'
 import mongoose from 'mongoose'
+import { connectDatabase } from '../src/config/db'
+import { seedPassword } from '../src/config/env'
+import { log } from '../src/config/logger'
 import { seedDemo } from './demo'
 import { Claim, Organization, Product, Published, User } from '../src/common/database/models'
 
-if (!process.env.MONGODB_URI || !process.env.DEMO_PASSWORD || process.env.DEMO_PASSWORD.length < 10) {
-  throw new Error('Set MONGODB_URI and a DEMO_PASSWORD of at least 10 characters in .env.')
+const password = seedPassword()
+if (!password || password.length < 10 || Buffer.byteLength(password) > 72) {
+  throw new Error('Set a SEED_DEFAULT_PASSWORD of at least 10 characters and at most 72 bytes.')
 }
-await mongoose.connect(process.env.MONGODB_URI)
+await connectDatabase()
 try {
   await Promise.all([Claim.init(),Organization.init(),Product.init(),Published.init(),User.init()])
-  await seedDemo(process.env.DEMO_PASSWORD)
-  console.log('Fictional demo organizations, accounts, products, and claims are ready.')
+  await seedDemo(password)
+  log('info', 'Fictional demo organizations, accounts, products, and claims are ready.')
 } finally {
   await mongoose.disconnect()
 }
