@@ -1,0 +1,126 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { requiredDocuments, ruleContext, validateForm, type Answers } from '../../../../server/src/engines'
+import { api, ApiError, fetchWithSession } from '../../lib/api'
+import { Empty, FieldLabel, Message, Status } from '../../components/ui/feedback'
+import { Header } from '../../components/layout/Header'
+import { useApi } from '../../hooks/useApi'
+import { currency, date } from '../../utils/format'
+import type { Claim, Release, Viewer } from '../../types/api'
+import { DynamicInputs } from '../../engines/DynamicInputs'
+import { ClaimEvidence } from '../documents/ClaimEvidence'
+import { AuditTimeline } from '../audit/AuditTimeline'
+
+type Detail = { claim:Claim; release:Release; canReview:boolean }
+export function ClaimPage({ viewer }: { viewer: Viewer }) {
+  const { id } = useParams()
+  const route = '/claims/' + id
+  const { data,error } = useApi<Detail>(route)
+  return data ? <ClaimDetails key={id} initial={data} viewer={viewer} route={route} /> : <><Header title="Claim details"/><Message>{error}</Message>{!error && <Empty>Loading claim…</Empty>}</>
+}
+/** Manage editable answers, document changes, and transitions through claim revisions. */
+function ClaimDetails({ initial, viewer, route }: { initial:Detail; viewer:Viewer; route:string }) {
+  const [detail,setDetail] = useState(initial)
+  const [answers,setAnswers] = useState<Answers>(initial.claim.answers)
+  const [amount,setAmount] = useState(initial.claim.amount || '')
+  const [approved,setApproved] = useState<number | ''>('')
+  const [comment,setComment] = useState('')
+  const [busy,setBusy] = useState(false)
+  const [problem,setProblem] = useState('')
+  const [notice,setNotice] = useState('')
+  const [errors,setErrors] = useState<Record<string,string>>({})
+  const { claim,release } = detail
+  const editable = viewer.role==='Customer' && (claim.status==='Draft'||claim.status==='Needs information')
+  const stage = release.config.workflow.stages.find(item => item.id===claim.stageId)
+  const evaluation = validateForm(release.config.form, answers)
+  const docs = requiredDocuments(release.config,ruleContext(evaluation.answers,Number(amount),claim.insuranceType))
+  const documentLabels = [...new Set([...docs.map(doc => doc.label), ...release.config.form.fields.filter(field => field.type==='file').map(field => field.label), 'Other evidence'])]
+  function rejected(error:unknown) {
+    setProblem((error as Error).message)
+    if(error instanceof ApiError) setErrors(error.details)
+  }
+  async function download(id:string, filename:string) {
+    try {
+      const response = await fetchWithSession(route+'/documents/'+id)
+      if (!response.ok) throw new Error('The evidence could not be downloaded.')
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href=url
+      link.download=filename
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch(e) { rejected(e) }
+  }
+  function reset() { setProblem(''); setNotice(''); setErrors({}); setBusy(true) }
+  async function refresh() {
+    const fresh = await api<Detail>(route); setDetail(fresh); setAnswers(fresh.claim.answers); setAmount(fresh.claim.amount || '')
+  }
+  async function save(submit:boolean) {
+    reset()
+    try {
+      if (submit && Object.keys(evaluation.errors).length) throw new ApiError(422,'Complete the highlighted fields.',evaluation.errors)
+      const updated = await api<Claim>(route,'PUT',{ releaseId:release._id, amount:Number(amount), answers,revision:claim.revision })
+      setDetail({ ...detail,claim:updated })
+      if (submit) { await api(route+'/action','POST',{ action:'submit',revision:updated.revision }); await refresh(); setNotice('Claim submitted.') }
+      else setNotice('Progress saved.')
+    } catch(e) { rejected(e) } finally { setBusy(false) }
+  }
+  async function action(value:string) {
+    reset()
+    try {
+      await api(route+'/action','POST',{ action:value,revision:claim.revision,comment,...(approved!=='' && { approvedAmount:approved }) })
+      await refresh(); setComment(''); setNotice('Decision recorded.')
+    } catch(e) { rejected(e) } finally { setBusy(false) }
+  }
+  async function upload(label:string,file:File) {
+    reset()
+    try {
+      const body = new FormData(); body.append('label',label); body.append('revision',String(claim.revision)); body.append('file',file)
+      const result = await api<{ claim:Claim;documentId:string }>(route+'/documents','POST',body)
+      setDetail({ ...detail,claim:result.claim }); setNotice('Evidence uploaded.'); return result.documentId
+    } catch(e) { rejected(e) } finally { setBusy(false) }
+  }
+  async function verify(id:string,state:string) {
+    reset()
+    try {
+      const updated = await api<Claim>(route+'/documents/'+id,'PATCH',{ state,comment,revision:claim.revision })
+      setDetail({ ...detail,claim:updated }); setNotice('Document review saved.')
+    } catch(e) { rejected(e) } finally { setBusy(false) }
+  }
+  async function removeEvidence(id:string) {
+    reset()
+    try {
+      const updated = await api<Claim>(route+'/documents/'+id,'DELETE',{ revision:claim.revision })
+      setDetail({ ...detail,claim:updated })
+      setAnswers(current => Object.fromEntries(Object.entries(current).filter(([,value]) => value!==id)))
+      setNotice('Evidence removed.')
+    } catch(e) { rejected(e) } finally { setBusy(false) }
+  }
+  return <>
+    <Link className="back" to="/claims"><ArrowLeft size={16}/> All claims</Link>
+    <Header title={claim.number} subtitle={claim.productName+' · Configuration v'+release.number} action={<Status>{claim.status}</Status>}/>
+    <Message>{problem}</Message>{notice && <div className="success" role="status">{notice}</div>}
+    {claim.status==='Draft' && release._id!==claim.releaseId && <div className="success">A new configuration was published. Review the updated fields and save before submitting.</div>}
+    <div className="detail-grid"><div className="form-stack">
+    <section className="card form-stack"><h2>Claim information</h2>
+      {editable ? <>
+        <FieldLabel label={'Requested amount (INR) · limit '+currency(release.config.coverageLimit)}><input type="number" min="0" step=".01" value={amount} onChange={e => setAmount(e.target.value===''?'':e.target.valueAsNumber)}/></FieldLabel>
+        <Message>{errors.amount ?? errors.eligibility}</Message>
+        <fieldset className="inputs" disabled={busy}><DynamicInputs fields={release.config.form.fields} values={answers} change={setAnswers} errors={errors} upload={upload}/></fieldset>
+        <div className="toolbar"><button className="button secondary" disabled={busy} onClick={() => void save(false)}>Save progress</button><button className="button primary" disabled={busy} onClick={() => void save(true)}>Submit claim</button></div>
+      </> : <dl className="facts">{release.config.form.fields.filter(field => Object.hasOwn(claim.answers,field.id)).map(field => <div key={field.id}><dt>{field.label}</dt><dd>{field.type==='file' ? claim.documents.find(doc => doc._id===claim.answers[field.id])?.filename ?? 'Evidence' : typeof claim.answers[field.id]==='object' ? <pre>{JSON.stringify(claim.answers[field.id],null,2)}</pre> : typeof claim.answers[field.id]==='boolean' ? claim.answers[field.id]?'Yes':'No' : String(claim.answers[field.id])}</dd></div>)}</dl>}
+    </section>
+    <ClaimEvidence documents={claim.documents} docs={docs} documentLabels={documentLabels} errors={errors} editable={editable} canReview={detail.canReview} busy={busy} upload={upload} download={download} removeEvidence={removeEvidence} verify={verify}/>
+    </div><aside className="form-stack">
+      <section className="card"><h2>Claim summary</h2><dl className="facts"><div><dt>Stage</dt><dd>{claim.stageLabel ?? 'Draft'}</dd></div><div><dt>Requested</dt><dd>{currency(claim.amount)}</dd></div><div><dt>Approved</dt><dd>{currency(claim.approvedAmount)}</dd></div><div><dt>Deadline</dt><dd>{date(claim.dueAt)}</dd></div></dl></section>
+      {(detail.canReview || (viewer.role==='Organization Admin' && claim.status==='Pending' && claim.stageDueAt && new Date(claim.stageDueAt)<new Date())) && <section className="card form-stack"><h2>Review decision</h2>
+        <FieldLabel label="Decision or document comments"><textarea rows={3} value={comment} onChange={e => setComment(e.target.value)} maxLength={1000}/></FieldLabel>
+        {detail.canReview && <><FieldLabel label="Approved amount (optional for final approval)"><input type="number" min="0" step=".01" value={approved} onChange={e => setApproved(e.target.value===''?'':e.target.valueAsNumber)}/></FieldLabel><div className="toolbar"><button className="button primary" disabled={busy} onClick={() => void action('advance')}>{stage?.next || stage?.routes.length ? 'Forward claim' : 'Approve claim'}</button>
+        <button className="button secondary" disabled={busy} onClick={() => void action('request')}>Request information</button>{stage?.allowReject && <button className="button danger" disabled={busy} onClick={() => void action('reject')}>Reject claim</button>}</div></>}
+        {viewer.role==='Organization Admin' && stage?.escalationRole && claim.stageDueAt && new Date(claim.stageDueAt)<new Date() && <button className="button secondary" disabled={busy} onClick={() => void action('escalate')}>Escalate stage</button>}
+      </section>}
+      <AuditTimeline events={claim.audit}/>
+    </aside></div>
+  </>
+}

@@ -61,10 +61,16 @@ React and Express run in one application with MongoDB and Mongoose. The Vite dev
 
 | Area | Location | Responsibility |
 | --- | --- | --- |
-| Configuration engines | `server/shared/engines.ts` | JSON Schema generation and rendering metadata, field dependencies, shared validation, structured rules, and workflow route selection |
-| API | `server/src/app.ts` | Authentication, tenant directories, product publication, uploads, notifications, claim search, and reporting |
-| Claims | `server/src/claims.ts` | Drafts, eligibility checks, assignments, permitted transitions, decisions, escalation and audit events |
-| Client | `client/src/` | Role-specific navigation, builders, dynamic claim forms, dashboard and approval queue |
+| Configuration engines | `server/src/engines/` | Shared form compilation and rendering metadata, field validation, rules, and workflow route selection |
+| API | `server/src/app.ts`, `server/src/routes/`, `server/src/middleware/` | Express setup, feature route registration, session authentication, authorization, and CORS |
+| Backend features | `server/src/modules/` | Accounts, organizations, products, version publishing, claims, documents, SLA, audit, dashboards, and reporting |
+| Persistence | `server/src/common/database/`, `server/src/storage/` | MongoDB models and evidence upload validation |
+| Client | `client/src/features/`, `client/src/components/`, `client/src/routes/` | Feature screens, reusable controls, and role-based navigation |
+| Seeders and tests | `server/seeders/`, `server/tests/` | Demo data and separate unit and integration suites |
+
+Forms and workflows are edited and published as part of the product configuration. The project uses fetch and React hooks for server requests, and Vitest for the test runner. A standalone policy registry and scheduled jobs are outside the current scope. Evidence is stored privately in MongoDB.
+
+The root Dockerfile and Compose file run the combined application. The workspace-specific Dockerfiles also support separate images and use the repository root as their build context. Supply the public API origin as the `VITE_API_URL` build argument for the frontend image.
 
 Publishing creates an immutable release that binds the form schema, approval stages, product rules and coverage. A MongoDB transaction inserts that release and advances the product pointer. Draft claims check the current release. When a new release appears, customers review it before saving and submitting. Submitted claims always resolve their pinned release. A claim revision protects concurrent writes. Each action records audit data and any notification with the same claim update.
 

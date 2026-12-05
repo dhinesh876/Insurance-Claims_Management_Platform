@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "tsx watch index.js",
     "start": "tsx index.js",
-    "seed": "tsx src/seed.ts",
+    "seed": "tsx seeders/index.ts",
     "test": "vitest run"
   },
   "dependencies": {
