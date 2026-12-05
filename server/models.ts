@@ -29,6 +29,14 @@ const accountSchema = new Schema<Account>({
 accountSchema.index({ orgId: 1, role: 1, active: 1 })
 export const User = mongoose.model<Account>('User', accountSchema)
 
+const session = new Schema({
+  userId: id,
+  refreshDigest: { type: String, required: true },
+  expiresAt: { type: Date, required: true },
+})
+session.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+export const Session = mongoose.model('Session', session)
+
 const product = new Schema<InsuranceProduct>({
   orgId: id, name: String, type: String, description: String, draft: mixed,
   current: Schema.Types.ObjectId, sequence: { type: Number, default: 0 },

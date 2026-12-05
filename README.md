@@ -19,6 +19,20 @@ docker compose exec app npm run seed
 
 Open http://localhost:3000. The Docker database is bound to local loopback and is intended for development. For a hot-reload development session, start the MongoDB service with the configured environment, run `npm ci`, then run `npm run seed` and `npm run dev`. Open http://localhost:5173.
 
+### Run without Docker
+
+Use Node.js 22 or newer and a MongoDB replica set. A local single-node replica set works, and so does an Atlas cluster. Transactions used when publishing products and provisioning organizations require replica-set or sharded-cluster support.
+
+For Atlas, allow your machine's IP in the Atlas project and create a database user with read/write permissions on a dedicated demo database such as `claimflow`. Paste the cluster's driver URI into `MONGODB_URI` in the ignored `.env` file, and include the demo database name in the URI. Keep `PORT=3000` and `COOKIE_SECURE=false` for the local HTTP development server. Set `JWT_SECRET` and `DEMO_PASSWORD` as described above.
+
+```powershell
+npm.cmd ci
+npm.cmd run seed
+npm.cmd run dev
+```
+
+Open http://localhost:5173.
+
 ## Demo logins
 
 All seeded accounts use the password you entered in `DEMO_PASSWORD`. The seeder adds three fictional organizations, 22 user accounts, 15 products, 15 published forms and workflows, and 105 claims. Rerunning it preserves claims and existing accounts. The other tenant domains are `cedar.example` and `summit.example`.
@@ -35,7 +49,7 @@ To register a fresh customer, choose **Create an account** on the sign-in page, 
 
 ## Architecture
 
-React and Express run in one application with MongoDB and Mongoose. The Vite development server proxies API calls to Express. In the Docker build, Express serves both the compiled React app and the API. JWT sessions use an HTTP-only cookie. Passwords are hashed with bcrypt. Every organization-scoped API query derives the tenant from the active account. Customer claim access is further scoped to ownership, and only assigned staff can act on a stage.
+React and Express run in one application with MongoDB and Mongoose. The Vite development server proxies API calls to Express. In the Docker build, Express serves both the compiled React app and the API. Passwords are hashed with bcrypt. Sign-in and signup issue a 15-minute JWT access token and a rotating JWT refresh token with a seven-day session limit. Both use HTTP-only cookies. MongoDB stores a digest of the current refresh token, and sign-out revokes the session. Set `COOKIE_SECURE=true` when serving over HTTPS. Existing sessions from earlier versions require a fresh sign-in. Every organization-scoped API query derives the tenant from the active account. Customer claim access is further scoped to ownership, and only assigned staff can act on a stage.
 
 | Area | Location | Responsibility |
 | --- | --- | --- |

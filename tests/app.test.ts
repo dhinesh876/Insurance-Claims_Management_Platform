@@ -1,15 +1,17 @@
 import mongoose from 'mongoose'
+import jwt from 'jsonwebtoken'
 import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../server/app'
 import { passwordHash } from '../server/auth'
 import { demoConfiguration } from '../server/demo'
-import { Claim, Organization, Product, Published, User } from '../server/models'
+import { Claim, Organization, Product, Published, Session, User } from '../server/models'
 import { checkConfiguration, type Role } from '../shared/engines'
 
 let replica: MongoMemoryReplSet | undefined
-const app=createApp('claimflow-integration-test-secret-value')
+const secret='claimflow-integration-test-secret-value'
+const app=createApp(secret)
 const password='fictional-integration-password'
 const makeAgent=()=>request.agent(app)
 type Agent=ReturnType<typeof makeAgent>
@@ -26,7 +28,7 @@ async function signIn(email:string) {
 beforeAll(async()=>{
   if (!process.env.TEST_MONGODB_URI) replica=await MongoMemoryReplSet.create({ replSet:{count:1,storageEngine:'wiredTiger'},binary:{version:'8.0.12'} })
   await mongoose.connect(process.env.TEST_MONGODB_URI ?? replica!.getUri(),{dbName:'claimflow_test_'+Date.now()})
-  await Promise.all([Organization.init(),User.init(),Product.init(),Published.init(),Claim.init()])
+  await Promise.all([Organization.init(),User.init(),Session.init(),Product.init(),Published.init(),Claim.init()])
   const [one,two]=await Organization.create([{name:'One',slug:'one'},{name:'Two',slug:'two'}])
   const hash=await passwordHash(password)
   const roles:Record<string,Role>={admin:'Organization Admin',customer:'Customer',customer2:'Customer',officer:'Claims Officer',reviewer:'Reviewer',other:'Reviewer'}
@@ -51,6 +53,34 @@ async function newClaim() {
 }
 const decision=(agent:Agent,route:string,action:string,revision:number,other:object={})=>mutate(agent,'post',route+'/action').send({action,revision,...other})
 describe('ClaimFlow tenant and approval API',()=>{
+  it('rotates refresh tokens after access expiry and revokes both tokens on logout',async()=>{
+    const client=request(app)
+    const signedIn=await client.post('/api/session').set('X-ClaimFlow','1').send({email:'customer@example.test',password}).expect(200)
+    const cookie=(response:{get(name:string):string|string[]|undefined},name:string) => {
+      const header=response.get('set-cookie')
+      const cookies=typeof header==='string'?[header]:header ?? []
+      const found=cookies.find(value=>value.startsWith('claimflow_'+name+'='))
+      expect(found).toContain('HttpOnly')
+      return found!.split(';')[0]
+    }
+    const firstAccess=cookie(signedIn,'access')
+    const firstRefresh=cookie(signedIn,'refresh')
+    const payload=jwt.decode(firstAccess.split('=')[1]) as jwt.JwtPayload
+    const expired=jwt.sign({sid:payload.sid},secret,{algorithm:'HS256',subject:payload.sub,issuer:'claimflow',audience:'access',expiresIn:-1})
+    await client.get('/api/me').set('Cookie','claimflow_access='+expired).expect(401)
+    await client.get('/api/me').set('Cookie',firstRefresh.replace('claimflow_refresh','claimflow_access')).expect(401)
+    const rotate=()=>client.post('/api/session/refresh').set('X-ClaimFlow','1').set('Cookie',firstRefresh)
+    const results=(await Promise.all([rotate(),rotate()])).sort((a,b)=>a.status-b.status)
+    expect(results.map(result=>result.status)).toEqual([204,401])
+    const access=cookie(results[0],'access')
+    const refresh=cookie(results[0],'refresh')
+    expect(refresh).not.toBe(firstRefresh)
+    await rotate().expect(401)
+    await client.get('/api/me').set('Cookie',access).expect(200)
+    await client.delete('/api/session').set('X-ClaimFlow','1').set('Cookie',refresh).expect(204)
+    await client.get('/api/me').set('Cookie',access).expect(401)
+    await client.post('/api/session/refresh').set('X-ClaimFlow','1').set('Cookie',refresh).expect(401)
+  })
   it('authenticates users and enforces permissions',async()=>{
     await request(app).get('/api/claims').expect(401)
     await customer.get('/api/users').expect(403)

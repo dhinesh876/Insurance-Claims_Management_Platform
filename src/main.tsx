@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
@@ -84,6 +84,11 @@ function Workspace({ viewer, signedOut }: { viewer:Viewer; signedOut:()=>void })
 function App() {
   const session=useApi<Viewer>('/me')
   const [override,setOverride]=useState<Viewer|null|undefined>(undefined)
+  useEffect(() => {
+    const expire = () => setOverride(null)
+    window.addEventListener('claimflow-session-expired', expire)
+    return () => window.removeEventListener('claimflow-session-expired', expire)
+  }, [])
   const viewer=override===undefined?session.data:override
   if(!session.data && !session.error && override===undefined) return <Empty>Loading workspace…</Empty>
   return viewer ? <Workspace key={viewer.id} viewer={viewer} signedOut={() => setOverride(null)}/> : <Routes>

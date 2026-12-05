@@ -13,12 +13,30 @@ export interface Claim {
 export class ApiError extends Error {
   constructor(public status: number, message: string, public details: Record<string,string> = {}) { super(message) }
 }
-export async function api<T>(route: string, method = 'GET', data?: unknown): Promise<T> {
+let pendingRefresh: Promise<boolean> | undefined
+function refreshAccess() {
+  if (!pendingRefresh) {
+    const refresh = async () => (await fetch('/api/session/refresh', { method: 'POST', headers: { 'X-ClaimFlow': '1' } })).ok
+    pendingRefresh = Promise.resolve(navigator.locks ? navigator.locks.request('claimflow-refresh', refresh) : refresh())
+      .finally(() => { pendingRefresh = undefined })
+  }
+  return pendingRefresh
+}
+export async function fetchWithSession(route: string, method = 'GET', data?: unknown) {
   const multipart = data instanceof FormData
-  const response = await fetch('/api' + route, {
+  const send = () => fetch('/api' + route, {
     method, headers: { 'X-ClaimFlow': '1', ...(!multipart && data !== undefined && { 'Content-Type': 'application/json' }) },
     body: data === undefined ? undefined : multipart ? data : JSON.stringify(data),
   })
+  const response = await send()
+  if (response.status === 401 && route !== '/session' && route !== '/signup') {
+    if (await refreshAccess()) return send()
+    if (route !== '/me') window.dispatchEvent(new Event('claimflow-session-expired'))
+  }
+  return response
+}
+export async function api<T>(route: string, method = 'GET', data?: unknown): Promise<T> {
+  const response = await fetchWithSession(route, method, data)
   if (response.status === 204) return undefined as T
   const result = await response.json()
   if (!response.ok) throw new ApiError(response.status, result.error ?? 'Request failed.', result.details)

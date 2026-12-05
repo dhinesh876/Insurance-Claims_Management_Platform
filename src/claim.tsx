@@ -2,7 +2,7 @@ import { useState, type ChangeEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Download, FileText, Plus, Upload } from 'lucide-react'
 import { requiredDocuments, ruleContext, validateForm, type Answers, type Field } from '../shared/engines'
-import { api, ApiError, currency, date, type Claim, type Release, type Viewer } from './api'
+import { api, ApiError, currency, date, fetchWithSession, type Claim, type Release, type Viewer } from './api'
 import { Empty, FieldLabel, Header, Message, Status, useApi } from './components'
 
 type Uploader = (label:string,file:File) => Promise<string | undefined>
@@ -65,6 +65,18 @@ function ClaimDetails({ initial, viewer, route }: { initial:Detail; viewer:Viewe
   function rejected(error:unknown) {
     setProblem((error as Error).message)
     if(error instanceof ApiError) setErrors(error.details)
+  }
+  async function download(id:string, filename:string) {
+    try {
+      const response = await fetchWithSession(route+'/documents/'+id)
+      if (!response.ok) throw new Error('The evidence could not be downloaded.')
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href=url
+      link.download=filename
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch(e) { rejected(e) }
   }
   function reset() { setProblem(''); setNotice(''); setErrors({}); setBusy(true) }
   async function refresh() {
@@ -132,7 +144,7 @@ function ClaimDetails({ initial, viewer, route }: { initial:Detail; viewer:Viewe
         <label className="button secondary file-button"><Upload size={16}/> Upload evidence<input type="file" disabled={busy} accept=".pdf,.png,.jpg,.jpeg" onChange={(e:ChangeEvent<HTMLInputElement>) => { const file=e.target.files?.[0]; e.target.value=''; if(file) void upload(documentLabels.includes(evidenceLabel)?evidenceLabel:documentLabels[0],file) }}/></label>
       </div>}
       {!claim.documents.length && <Empty>No documents uploaded.</Empty>}
-      <ul className="stack-list">{claim.documents.map(doc => <li key={doc._id}><FileText size={18}/><div className="grow"><strong>{doc.label}</strong><small>{doc.filename}</small>{doc.comment && <small>{doc.comment}</small>}</div><Status>{doc.state}</Status><a aria-label={'Download '+doc.filename} className="button subtle" href={'/api'+route+'/documents/'+doc._id}><Download size={16}/></a>
+      <ul className="stack-list">{claim.documents.map(doc => <li key={doc._id}><FileText size={18}/><div className="grow"><strong>{doc.label}</strong><small>{doc.filename}</small>{doc.comment && <small>{doc.comment}</small>}</div><Status>{doc.state}</Status><button aria-label={'Download '+doc.filename} className="button subtle" onClick={() => void download(doc._id,doc.filename)}><Download size={16}/></button>
         {editable && doc.state!=='Verified' && <button className="button subtle" disabled={busy} onClick={() => void removeEvidence(doc._id)}>Remove</button>}
         {detail.canReview && <div className="toolbar"><button className="button secondary" disabled={busy} onClick={() => void verify(doc._id,'Verified')}>Verify</button><button className="button subtle" disabled={busy} onClick={() => void verify(doc._id,'Rejected')}>Reject file</button></div>}</li>)}</ul>
     </section>

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { ZodError, z } from 'zod'
 import { checkConfiguration, configurationSchema, roles, statuses } from '../shared/engines'
-import { authenticate, HttpError, organization, passwordHash, profile, requireRole, setSession, verifyPassword } from './auth'
+import { authenticate, endSession, HttpError, organization, passwordHash, profile, refreshSession, requireRole, setSession, verifyPassword } from './auth'
 import { actionInput, audit, canReview, claimAction, claimResponse, createDraft, draftInput, formRelease, objectId, saveDraft, scoped, getClaim } from './claims'
 import { Claim, Organization, Product, Published, User, type Account } from './models'
 
@@ -78,7 +78,7 @@ export function createApp(secret: string) {
       orgId: org._id, name: input.name, email: input.email,
       passwordHash: await passwordHash(input.password), role: 'Customer', active: true,
     })
-    setSession(res, account, secret)
+    await setSession(res, account, secret)
     res.status(201).json(profile(account))
   })
   app.post('/api/session', async (req, res) => {
@@ -88,10 +88,11 @@ export function createApp(secret: string) {
     // A dummy hash keeps unknown-account lookups on the password-verification path.
     const valid = await verifyPassword(input.password, user?.passwordHash ?? '$2b$12$C6UzMDM.H6dfI/f/IKcEe.9.AO7i0vPzEw5zFqFTAlYbj35ofX1QW')
     if (!user || !valid) throw new HttpError(401, 'Email or password is incorrect.')
-    setSession(res, user, secret)
+    await setSession(res, user, secret)
     res.json(profile(user))
   })
-  app.delete('/api/session', (_req, res) => { res.clearCookie('claimflow_session', { path: '/' }); res.sendStatus(204) })
+  app.post('/api/session/refresh', async (req, res) => { await refreshSession(req, res, secret); res.sendStatus(204) })
+  app.delete('/api/session', async (req, res) => { await endSession(req, res, secret); res.sendStatus(204) })
   app.use('/api', async (req, res, next) => { res.locals.user = await authenticate(req, secret); next() })
   const user = (res: Response) => res.locals.user as Account
   app.get('/api/me', (_req, res) => res.json(profile(user(res))))
