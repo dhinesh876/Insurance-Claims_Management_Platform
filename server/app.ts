@@ -12,7 +12,9 @@ import { Claim, Organization, Product, Published, User, type Account } from './m
 const name = z.string().trim().min(2).max(100)
 const email = z.string().trim().email().max(254).transform(value => value.toLowerCase())
 const password = z.string().min(10).refine(value => Buffer.byteLength(value) <= 72, 'Password exceeds 72 bytes.')
+const organizationSlug = z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9-]{1,49}$/, 'Enter a valid organization code.')
 const userInput = z.object({ name, email, password, role: z.enum(roles).exclude(['Super Admin']) })
+const signupInput = z.object({ name, email, password, organizationCode: organizationSlug }).strict()
 const productInput = z.object({ name, type: name, description: z.string().trim().max(500), draft: configurationSchema })
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 2, parts: 4 } })
 const publishedProjection = { jsonSchema: 1, config: 1, insuranceType: 1, number: 1, productId: 1 }
@@ -58,14 +60,30 @@ export function createApp(secret: string) {
   })
 
   const attempts = new Map<string, { count: number; expires: number }>()
-  app.post('/api/session', async (req, res) => {
-    const input = z.object({ email, password: z.string().min(1).max(128) }).parse(req.body)
+  function limitAuthAttempts(req: Request, kind: 'login' | 'signup', limit: number) {
     const now = Date.now()
     for (const [key, value] of attempts) if (value.expires <= now) attempts.delete(key)
-    const key = req.ip || 'local'
+    const key = kind + ':' + (req.ip || 'local')
     const attempt = attempts.get(key) ?? { count: 0, expires: now + 15 * 60_000 }
-    if (++attempt.count > 30) throw new HttpError(429, 'Too many attempts. Try again later.')
+    if (attempt.count >= limit) throw new HttpError(429, 'Too many attempts. Try again later.')
+    attempt.count++
     attempts.set(key, attempt)
+  }
+  app.post('/api/signup', async (req, res) => {
+    limitAuthAttempts(req, 'signup', 12)
+    const input = signupInput.parse(req.body)
+    const org = await Organization.findOne({ slug: input.organizationCode }).select('_id').lean()
+    if (!org) throw new HttpError(422, 'Organization code was not found. Check the code from your insurer.')
+    const account = await User.create({
+      orgId: org._id, name: input.name, email: input.email,
+      passwordHash: await passwordHash(input.password), role: 'Customer', active: true,
+    })
+    setSession(res, account, secret)
+    res.status(201).json(profile(account))
+  })
+  app.post('/api/session', async (req, res) => {
+    limitAuthAttempts(req, 'login', 30)
+    const input = z.object({ email, password: z.string().min(1).max(128) }).parse(req.body)
     const user = await User.findOne({ email: input.email, active: true }).select('+passwordHash').lean()
     // A dummy hash keeps unknown-account lookups on the password-verification path.
     const valid = await verifyPassword(input.password, user?.passwordHash ?? '$2b$12$C6UzMDM.H6dfI/f/IKcEe.9.AO7i0vPzEw5zFqFTAlYbj35ofX1QW')
@@ -84,7 +102,7 @@ export function createApp(secret: string) {
   })
   app.post('/api/organizations', async (req, res) => {
     requireRole(user(res), 'Super Admin')
-    const input = z.object({ name, slug: z.string().regex(/^[a-z][a-z0-9-]{1,49}$/), admin: userInput.omit({ role: true }) }).parse(req.body)
+    const input = z.object({ name, slug: organizationSlug, admin: userInput.omit({ role: true }) }).parse(req.body)
     const hash = await passwordHash(input.admin.password)
     const result = await mongoose.connection.transaction(async session => {
       const [org] = await Organization.create([{ name: input.name, slug: input.slug }], { session })

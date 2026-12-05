@@ -31,6 +31,8 @@ All seeded accounts use the password you entered in `DEMO_PASSWORD`. The seeder 
 | Reviewer | `reviewer@harbor.example` |
 | Customer | `customer@harbor.example` |
 
+To register a fresh customer, choose **Create an account** on the sign-in page, enter a fictional email, and use `harbor`, `cedar`, or `summit` as the organization code. The code links the account to the chosen insurer and grants Customer access. Staff accounts are created through the admin directory.
+
 ## Architecture
 
 React and Express run in one application with MongoDB and Mongoose. The Vite development server proxies API calls to Express. In the Docker build, Express serves both the compiled React app and the API. JWT sessions use an HTTP-only cookie. Passwords are hashed with bcrypt. Every organization-scoped API query derives the tenant from the active account. Customer claim access is further scoped to ownership, and only assigned staff can act on a stage.
