@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { Types, type Document } from 'mongoose'
 import { z } from 'zod'
-import { matches, nextStage, requiredDocuments, ruleContext, validateForm, type Answers, type Stage } from '../shared/engines'
+import { formFromSchema, matches, nextStage, requiredDocuments, ruleContext, validateForm, type Answers, type Stage } from '../shared/engines'
 import { Claim, Product, Published, User, type Account, type Audit, type ClaimRecord, type Evidence, type Release } from './models'
 import { HttpError, organization, requireRole } from './auth'
 
@@ -26,7 +26,7 @@ export async function getClaim(user: Account, id: unknown) {
 export async function getRelease(user: Account, id: unknown) {
   const release = await Published.findOne({ _id: objectId.parse(id), orgId: organization(user) }).lean()
   if (!release) throw new HttpError(404, 'Published configuration not found.')
-  return release
+  return { ...release, config: { ...release.config, form: formFromSchema(release.jsonSchema) } }
 }
 export function claimResponse(claim: Omit<ClaimRecord, "documents"> & { documents: Omit<Evidence, "data">[] }) {
   return { ...claim, documents: claim.documents?.map(doc => ({
@@ -127,7 +127,7 @@ export async function claimAction(user: Account, claim: ClaimDoc, input: z.infer
     }
     const stageDueAt = stageDeadline(resumeStage ?? first, now)
     if (stageDueAt) changes.stageDueAt = stageDueAt
-    return updateClaim(claim, input.revision, changes, audit(user, 'Assigned', 'Claim ready for ' + (changes.stageLabel ?? claim.stageLabel) + '.', { role: changes.assignedRole ?? claim.assignedRole }), stageDueAt ? [] : ['stageDueAt'])
+    return updateClaim(claim, input.revision, changes, audit(user, 'Assigned', 'Claim ready for ' + (changes.stageLabel ?? claim.stageLabel) + '.', { role: changes.assignedRole ?? claim.assignedRole, recipientId: changes.assignedTo ?? claim.assignedTo }), stageDueAt ? [] : ['stageDueAt'])
   }
 
   const release = await getRelease(user, String(claim.releaseId))
@@ -137,7 +137,7 @@ export async function claimAction(user: Account, claim: ClaimDoc, input: z.infer
     requireRole(user, 'Organization Admin')
     if (!stage.escalationRole || !claim.stageDueAt || claim.stageDueAt > now) throw new HttpError(409, 'This stage is not eligible for escalation.')
     const changes = await assignment(claim.orgId, stage, claim.ownerId, stage.escalationRole)
-    return updateClaim(claim, input.revision, changes, audit(user, 'Assigned', 'Escalated to ' + stage.escalationRole + '.', { role: stage.escalationRole }), ['stageDueAt'])
+    return updateClaim(claim, input.revision, changes, audit(user, 'Assigned', 'Escalated to ' + stage.escalationRole + '.', { role: stage.escalationRole, recipientId: changes.assignedTo }), ['stageDueAt'])
   }
   if (!canReview(user, claim)) throw new HttpError(403, 'This stage is assigned to another user.')
   if (input.action === 'request' || input.action === 'reject') {
@@ -158,7 +158,7 @@ export async function claimAction(user: Account, claim: ClaimDoc, input: z.infer
     const changes: Partial<ClaimRecord> = await assignment(claim.orgId, next, claim.ownerId)
     const deadline = stageDeadline(next, now)
     if (deadline) changes.stageDueAt = deadline
-    return updateClaim(claim, input.revision, changes, audit(user, 'Assigned', (input.comment ? input.comment + ' ' : '') + 'Forwarded to ' + next.label + '.', { role: next.role }), deadline ? [] : ['stageDueAt'])
+    return updateClaim(claim, input.revision, changes, audit(user, 'Assigned', (input.comment ? input.comment + ' ' : '') + 'Forwarded to ' + next.label + '.', { role: next.role, recipientId: changes.assignedTo }), deadline ? [] : ['stageDueAt'])
   }
   const approvedAmount = input.approvedAmount ?? claim.amount
   if (approvedAmount <= 0 || approvedAmount > claim.amount || approvedAmount > release.config.coverageLimit) throw new HttpError(422, 'Enter an approved amount within the claim and coverage limits.')

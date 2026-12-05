@@ -140,8 +140,37 @@ function checkFields(fields: Field[]) {
   }
 }
 
+interface PublishedField {
+  title: string
+  type: string
+  enum?: string[]
+  minimum?: number
+  maximum?: number
+  items?: PublishedForm
+  'x-field': Field['type']
+  'x-required': boolean
+  'x-visible-when'?: Condition
+  'x-required-when'?: Condition
+  'x-calculation'?: Field['calculation']
+}
+export interface PublishedForm {
+  type: 'object'
+  properties: Record<string, PublishedField>
+  required: string[]
+  additionalProperties: false
+}
+
+export function formFromSchema(schema: PublishedForm): Form {
+  return { fields: Object.entries(schema.properties).map(([id, field]) => ({
+    id, label: field.title, type: field['x-field'], required: field['x-required'] ?? schema.required.includes(id),
+    options: field.enum ?? [], min: field.minimum, max: field.maximum,
+    visibleWhen: field['x-visible-when'], requiredWhen: field['x-required-when'], calculation: field['x-calculation'],
+    children: field.items ? formFromSchema(field.items).fields : [],
+  })) }
+}
+
 function toJsonSchema(form: Form) {
-  function object(fields: Field[]): object {
+  function object(fields: Field[]): PublishedForm {
     const properties = Object.fromEntries(fields.map(field => {
       const type = ({ number: 'number', checkbox: 'boolean', group: 'array' } as Record<string,string>)[field.type] || 'string'
       const schema = {
@@ -150,7 +179,7 @@ function toJsonSchema(form: Form) {
         ...(['dropdown', 'radio'].includes(field.type) && { enum: field.options }),
         ...(field.type === 'number' && { minimum: field.min, maximum: field.max }),
         ...(field.type === 'group' && { items: object(field.children.map(child => ({ ...child, children: [] }))) }),
-        'x-visible-when': field.visibleWhen, 'x-required-when': field.requiredWhen, 'x-calculation': field.calculation,
+        'x-required': field.required, 'x-visible-when': field.visibleWhen, 'x-required-when': field.requiredWhen, 'x-calculation': field.calculation,
       }
       return [field.id, schema]
     }))

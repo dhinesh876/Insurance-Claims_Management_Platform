@@ -140,7 +140,7 @@ export function createApp(secret: string) {
       const product = await Product.findOne(filter).session(session)
       if (!product?.draft) throw new HttpError(404, 'Product draft not found.')
       const config = configurationSchema.parse(product.draft)
-      let jsonSchema: object
+      let jsonSchema: ReturnType<typeof checkConfiguration>
       try { jsonSchema = checkConfiguration(config) } catch (error) { throw new HttpError(422, (error as Error).message) }
       const [version] = await Published.create([{
         orgId: product.orgId, productId: product._id, number: product.sequence + 1, insuranceType: product.type, config, jsonSchema,
@@ -202,6 +202,25 @@ export function createApp(secret: string) {
     res.set('X-Content-Type-Options', 'nosniff')
     res.attachment(doc.filename).type(doc.contentType).send(data)
   })
+  app.delete('/api/claims/:id/documents/:doc', async (req, res) => {
+    const actor = user(res)
+    requireRole(actor, 'Customer')
+    const claim = await getClaim(actor, req.params.id)
+    if (!['Draft', 'Needs information'].includes(claim.status)) throw new HttpError(409, 'Documents cannot be removed at this stage.')
+    const id = objectId.parse(req.params.doc)
+    const revision = z.number().int().nonnegative().parse(req.body?.revision)
+    if (claim.revision !== revision) throw new HttpError(409, 'The claim changed. Reload and try again.')
+    const file = claim.documents.find(doc => String(doc._id) === id)
+    if (!file) throw new HttpError(404, 'Document not found.')
+    if (file.state === 'Verified') throw new HttpError(409, 'Verified evidence cannot be removed.')
+    const answers = Object.fromEntries(Object.entries(claim.answers).filter(([, value]) => value !== id))
+    const result = await Claim.findOneAndUpdate({ _id: claim._id, orgId: claim.orgId, revision }, {
+      $set: { answers }, $pull: { documents: { _id: file._id } }, $inc: { revision: 1 },
+      $push: { audit: audit(actor, 'Evidence removed', file.label) },
+    }, { new: true }).lean()
+    if (!result) throw new HttpError(409, 'The claim changed. Reload and try again.')
+    res.json(claimResponse(result))
+  })
   app.patch('/api/claims/:id/documents/:doc', async (req, res) => {
     const actor = user(res)
     const claim = await getClaim(actor, req.params.id)
@@ -221,7 +240,7 @@ export function createApp(secret: string) {
   })
   app.get('/api/notifications', async (_req, res) => {
     const actor = user(res)
-    const audience = actor.role === 'Customer' ? { 'audit.customer': true } : { 'audit.role': actor.role }
+    const audience = actor.role === 'Customer' ? { 'audit.customer': true } : { 'audit.recipientId': actor._id }
     res.json(await Claim.aggregate([
       { $match: scoped(actor) }, { $unwind: '$audit' }, { $match: audience }, { $sort: { 'audit.at': -1 } }, { $limit: 25 },
       { $project: { _id: 0, claimId: '$_id', number: 1, event: '$audit' } },

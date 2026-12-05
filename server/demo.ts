@@ -82,13 +82,13 @@ export async function seedDemo(password: string) {
         await Claim.updateOne({orgId:tenant._id,number},{$setOnInsert:{
           ownerId,productId:product._id,releaseId:release._id,productName:entry.name,insuranceType:entry.type,status,amount,answers,
           approvedAmount:status==='Approved'?amount-500:undefined,
-          submittedAt:status==='Draft'?undefined:submittedAt, decidedAt:terminal?new Date(submittedAt.getTime()+18*3_600_000):undefined,
+          submittedAt:status==='Draft'?undefined:submittedAt, decidedAt:terminal?new Date(submittedAt.getTime()+Math.min((i+1)*8-1,18)*3_600_000):undefined,
           dueAt:status==='Draft'?undefined:new Date(now+(i===0?8:i===5?-3:48)*3_600_000),
           stageId:status==='Draft'?undefined:stage.id, stageLabel:status==='Draft'?undefined:stage.label,
           assignedRole:active?stage.role:undefined,assignedTo:active?members.get(i===5?'reviewer':'officer'):undefined,
           stageDueAt:status==='Pending'&&i===0?new Date(now+4*3_600_000):undefined,
           documents:status==='Draft'?[]:[{label:docLabel,filename:'demo-evidence.png',contentType:'image/png',state:i===0?'Pending':'Verified',data:demoEvidence}],
-          audit:[{at:submittedAt,actor:'Demo seeder',kind:status==='Draft'?'Draft created':active&&status==='Pending'?'Assigned':status==='Needs information'?'Information requested':status,detail:'Fictional claim for demonstrating '+status.toLowerCase()+' activity.',customer:status==='Needs information'||terminal,role:status==='Pending'?stage.role:undefined}],
+          audit:[{at:submittedAt,actor:'Demo seeder',kind:status==='Draft'?'Draft created':active&&status==='Pending'?'Assigned':status==='Needs information'?'Information requested':status,detail:'Fictional claim for demonstrating '+status.toLowerCase()+' activity.',customer:status==='Needs information'||terminal,role:status==='Pending'?stage.role:undefined,recipientId:status==='Pending'?members.get(i===5?'reviewer':'officer'):undefined}],
         }},{upsert:true,timestamps:false,setDefaultsOnInsert:true})
         await Claim.updateOne({orgId:tenant._id,number,createdAt:{$exists:false}},{$set:{createdAt:submittedAt,updatedAt:submittedAt}},{timestamps:false})
       }
