@@ -6,7 +6,7 @@ import { User } from '../../common/database/models'
 import { email, password } from '../users/user-input'
 import { requireSession } from '../../middleware/authentication'
 import { user } from '../../middleware/authorization'
-import { changePassword, endSession, profile, refreshSession, setSession, verifyPassword } from './auth.service'
+import { authenticate, changePassword, endSession, profile, refreshSession, setSession, verifyPassword } from './auth.service'
 
 const passwordChangeInput = z.object({
   currentPassword: z.string().min(1).refine(value => Buffer.byteLength(value) <= 72, 'Password exceeds 72 bytes.'),
@@ -35,6 +35,20 @@ export function registerAuthRoutes(app: Express, auth: AuthConfig) {
     if (!user || !valid) throw new HttpError(401, 'Email or password is incorrect.')
     await setSession(res, user, auth)
     res.json(profile(user))
+  })
+  // A browser opening the app may be signed in, eligible to refresh, or simply signed out.
+  app.post('/api/session/restore', async (req, res) => {
+    try {
+      res.json(profile(await authenticate(req, auth)))
+    } catch (error) {
+      if (!(error instanceof HttpError && error.status === 401)) throw error
+      try {
+        res.json(profile(await refreshSession(req, res, auth)))
+      } catch (refreshError) {
+        if (!(refreshError instanceof HttpError && refreshError.status === 401)) throw refreshError
+        res.json(null)
+      }
+    }
   })
   app.patch('/api/session/password', requireSession(auth), async (req, res) => {
     const actor = user(res)

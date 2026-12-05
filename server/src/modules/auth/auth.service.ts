@@ -68,7 +68,7 @@ export async function refreshSession(req: Request, res: Response, auth: AuthConf
   const filter = { _id: token.id, userId: token.userId, refreshDigest: digest(token.raw), expiresAt: { $gt: new Date() } }
   const [session, user] = await Promise.all([
     Session.findOne(filter).lean(),
-    User.findOne({ _id: token.userId, active: true }, { credentialVersion: 1 }).lean(),
+    User.findOne({ _id: token.userId, active: true }).lean(),
   ])
   if (!session || !user || (session.credentialVersion ?? 0) !== (user.credentialVersion ?? 0)) throw expired()
   const remaining = Math.floor((session.expiresAt.getTime() - Date.now()) / 1000)
@@ -77,6 +77,7 @@ export async function refreshSession(req: Request, res: Response, auth: AuthConf
   const rotated = await Session.updateOne(filter, { $set: { refreshDigest: digest(refresh) } })
   if (!rotated.modifiedCount) throw expired()
   writeTokens(res, auth, token.userId, token.id, refresh, remaining)
+  return user
 }
 /** Revoke the server-side session and clear both cookies on logout. */
 export async function endSession(req: Request, res: Response, auth: AuthConfig) {

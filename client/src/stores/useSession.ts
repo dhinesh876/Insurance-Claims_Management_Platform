@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react'
-import { useApi } from '../hooks/useApi'
+import { restoreViewer } from '../lib/api'
 import type { Viewer } from '../types/api'
 
 /** Own the application session state and react to a failed token refresh. */
 export function useSession() {
-  const session=useApi<Viewer>('/me')
-  const [override,setOverride]=useState<Viewer|null|undefined>(undefined)
+  const [viewer,setViewer]=useState<Viewer|null|undefined>(undefined)
   useEffect(() => {
-    const expire = () => setOverride(null)
+    let current = true
+    const expire = () => setViewer(null)
     window.addEventListener('claimflow-session-expired', expire)
-    return () => window.removeEventListener('claimflow-session-expired', expire)
+    restoreViewer().then(
+      restored => { if (current) setViewer(restored) },
+      () => { if (current) setViewer(null) },
+    )
+    return () => {
+      current = false
+      window.removeEventListener('claimflow-session-expired', expire)
+    }
   }, [])
-  const viewer=override===undefined?session.data:override
-  return { viewer, setViewer: setOverride, loading: !session.data && !session.error && override===undefined }
+  return { viewer, setViewer, loading: viewer===undefined }
 }

@@ -76,6 +76,23 @@ async function newClaim() {
 }
 const decision=(agent:Agent,route:string,action:string,revision:number,other:object={})=>mutate(agent,'post',route+'/action').send({action,revision,...other})
 describe('ClaimFlow tenant and approval API',()=>{
+  it('restores available sessions without treating a signed-out browser as an error',async()=>{
+    const guest=makeAgent()
+    const signedOut=await mutate(guest,'post','/api/session/restore').expect(200)
+    expect(signedOut.body).toBeNull()
+    await guest.get('/api/me').expect(401)
+    const login=await mutate(guest,'post','/api/session').send({email:'customer@example.test',password}).expect(200)
+    const active=await mutate(guest,'post','/api/session/restore').expect(200)
+    expect(active.body.email).toBe('customer@example.test')
+    expect(active.headers['set-cookie']).toBeUndefined()
+    const headers=login.headers['set-cookie'] as unknown as string[]
+    const refresh=headers.find(value=>value.startsWith('claimflow_refresh='))!.split(';')[0]
+    const restored=await request(app).post('/api/session/restore').set('Cookie',refresh).set('X-ClaimFlow','1').expect(200)
+    expect(restored.body).toMatchObject({ email:'customer@example.test', role:'Customer' })
+    expect(restored.headers['set-cookie']).toEqual(expect.arrayContaining([expect.stringContaining('claimflow_access=')]))
+    const expired=await request(app).post('/api/session/restore').set('Cookie',refresh).set('X-ClaimFlow','1').expect(200)
+    expect(expired.body).toBeNull()
+  },15000)
   it('rotates refresh tokens after access expiry and revokes both tokens on logout',async()=>{
     const client=request(app)
     const signedIn=await client.post('/api/session').set('X-ClaimFlow','1').send({email:'customer@example.test',password}).expect(200)
