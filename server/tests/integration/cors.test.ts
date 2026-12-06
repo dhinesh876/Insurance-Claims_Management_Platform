@@ -6,7 +6,7 @@ it('allows only configured cross-origin requests and responds to credentialed pr
   vi.stubEnv('CORS_ORIGINS', 'http://localhost:5173,https://frontend.example')
   try {
     vi.stubEnv('CLIENT_URL', 'http://client.example:5173')
-    const app = request(createApp({ accessSecret:'access', refreshSecret:'refresh', accessSeconds:900, refreshSeconds:604800 }))
+    const app = request(createApp({ accessSecret: 'access', refreshSecret: 'refresh', accessSeconds: 900, refreshSeconds: 604800 }))
     const allowed = await app.options('/api/session').set('Origin', 'https://frontend.example')
       .set('Access-Control-Request-Method', 'POST')
       .set('Access-Control-Request-Headers', 'content-type,x-claimflow').expect(204)

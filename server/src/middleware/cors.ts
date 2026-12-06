@@ -1,11 +1,12 @@
-import type { Request } from 'express'
 import cors from 'cors'
+import type { Request } from 'express'
 import { HttpError } from '../common/errors/http-error'
 
 const defaultOrigins = [
   'https://dhinesh876.github.io',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
+  'http://localhost:5174',
   'http://10.26.53.182:5173',
   'capacitor://localhost',
   'https://localhost',
