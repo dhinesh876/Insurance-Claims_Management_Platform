@@ -115,6 +115,11 @@ tbody tr:last-child td{border-bottom:0}
 .sign-art span{color:#a5d6cb}
 .sign-art>svg{color:#74c7b5}
 .sign-grid{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 68px,#a5d6cb26 69px 70px),repeating-linear-gradient(0deg,transparent 0 68px,#a5d6cb26 69px 70px);pointer-events:none}
+.welcome-splash{width:min(100%,1280px);margin:0 auto;padding:clamp(2rem,5vw,4rem) clamp(1rem,5vw,4.25rem)}
+.welcome-splash h1{margin:1.4rem 0 .45rem}
+.welcome-highlights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:1.5rem}
+.welcome-highlights .card{border-top:2px solid var(--teal);margin-bottom:0;min-height:130px}
+.welcome-status{color:var(--teal);font-weight:650;font-size:.86rem;margin-top:1.35rem}
 @media(max-width:1030px){
   .layout{grid-template-columns:180px minmax(0,1fr)}
   .sidebar{padding:1.25rem .65rem}
@@ -152,6 +157,9 @@ tbody tr:last-child td{border-bottom:0}
   .sign-in{display:flex;justify-content:center;min-height:100svh;padding:1.5rem 1rem}
   .sign-art{display:none}
   .sign-form{width:min(100%,390px);padding:1rem 0}
+  .welcome-highlights{grid-template-columns:minmax(0,1fr);gap:.65rem}
+  .welcome-highlights .card{min-height:0}
+  .welcome-highlights .card p{margin-bottom:0}
 }
 @media(max-width:430px){
   .editor-grid,.editor-grid.form-stack,.rule-input{grid-template-columns:minmax(0,1fr)}
